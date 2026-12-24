@@ -94,6 +94,25 @@ func Discover(rootDir string, cfg config.Config) (Result, error) {
 	}, nil
 }
 
+func ValidateOnlyFilter(onlyCSV string) error {
+	if strings.TrimSpace(onlyCSV) == "" {
+		return nil
+	}
+	for _, token := range strings.Split(onlyCSV, ",") {
+		raw := strings.ToLower(strings.TrimSpace(token))
+		if raw == "" {
+			continue
+		}
+		switch model.Ecosystem(raw) {
+		case model.EcoCommon, model.EcoNode, model.EcoPython, model.EcoPHP, model.EcoGo:
+			continue
+		default:
+			return fmt.Errorf("unknown ecosystem %q in --only (valid: node, python, php, go)", raw)
+		}
+	}
+	return nil
+}
+
 func FilterEcosystems(detected []model.Ecosystem, onlyCSV string) []model.Ecosystem {
 	if strings.TrimSpace(onlyCSV) == "" {
 		out := make([]model.Ecosystem, len(detected))
@@ -133,7 +152,7 @@ func manifestEcosystem(fileName string) (model.Ecosystem, bool) {
 		return model.EcoNode, true
 	case "pyproject.toml", "requirements.txt", "Pipfile":
 		return model.EcoPython, true
-	case "composer.json":
+	case "composer.json", "artisan":
 		return model.EcoPHP, true
 	case "go.mod":
 		return model.EcoGo, true

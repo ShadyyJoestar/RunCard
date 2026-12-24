@@ -15,12 +15,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	checkDir     string
-	checkOnly    string
-	checkNoColor bool
-)
-
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "Inspect project manifests, environment readiness, and baseline hygiene",
@@ -30,14 +24,19 @@ var checkCmd = &cobra.Command{
 			ctx = context.Background()
 		}
 
+		if err := discovery.ValidateOnlyFilter(flagOnly); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
+			os.Exit(2)
+		}
+
 		cfg := config.Default()
-		disc, err := discovery.Discover(checkDir, cfg)
+		disc, err := discovery.Discover(flagDir, cfg)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
 		}
 
-		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, checkOnly)
+		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, flagOnly)
 		allFindings := make([]model.Finding, 0)
 
 		for _, adapter := range adapters.Registry() {
@@ -60,14 +59,14 @@ var checkCmd = &cobra.Command{
 			allFindings = append(allFindings, res.Findings...)
 		}
 
-		noColor := checkNoColor || os.Getenv("NO_COLOR") != ""
+		noColor := shouldDisableColor(cmd.OutOrStdout())
 		host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 		if err := report.RenderTerminal(
 			cmd.OutOrStdout(),
 			disc.ProjectName,
 			activeEcos,
 			host,
-			"v0.1.0-dev",
+			"v"+Version,
 			allFindings,
 			noColor,
 		); err != nil {
@@ -82,8 +81,5 @@ var checkCmd = &cobra.Command{
 }
 
 func init() {
-	checkCmd.Flags().StringVar(&checkDir, "dir", ".", "Target project directory")
-	checkCmd.Flags().StringVar(&checkOnly, "only", "", "Comma-separated ecosystem filter (node,python,php,go)")
-	checkCmd.Flags().BoolVar(&checkNoColor, "no-color", false, "Disable ANSI terminal colors")
 	rootCmd.AddCommand(checkCmd)
 }

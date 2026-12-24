@@ -3,6 +3,7 @@ package adapters
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -223,9 +224,37 @@ func checkGitHygiene(
 	cfg config.Config,
 	res *Result,
 ) {
+	_, gitLookErr := exec.LookPath("git")
+	gitAvailable := gitLookErr == nil
+
+	inRepo := false
+	if gitAvailable {
+		inRepoOut, _, repoErr := RunCommand(ctx, rootDir, DefaultCommandTimeout, "git", "rev-parse", "--is-inside-work-tree")
+		inRepo = repoErr == nil && inRepoOut == "true"
+	}
+
 	if envExists && cfg.Env.RequireGitignore {
-		exists, ignored, err := isEnvIgnoredByGitignore(filepath.Join(rootDir, ".gitignore"), targetEnv)
-		if err == nil && (!exists || !ignored) {
+		ignored := false
+		checked := false
+		sourceNote := "Matching ignore rule found in .gitignore."
+
+		if inRepo {
+			if gitIgnored, ok := checkEnvIgnoreViaGit(ctx, rootDir, targetEnv); ok {
+				ignored = gitIgnored
+				checked = true
+				sourceNote = "Verified via 'git check-ignore'."
+			}
+		}
+
+		if !checked {
+			exists, fileIgnored, err := isEnvIgnoredByGitignore(filepath.Join(rootDir, ".gitignore"), targetEnv)
+			if err == nil {
+				ignored = exists && fileIgnored
+				checked = true
+			}
+		}
+
+		if checked && !ignored {
 			res.Findings = append(res.Findings, model.Finding{
 				ID:        "CFG-COM-002",
 				Category:  model.CatConfig,
@@ -238,7 +267,7 @@ func checkGitHygiene(
 				File:      ".gitignore",
 				Source:    "adapter",
 			})
-		} else if err == nil {
+		} else if checked {
 			res.Findings = append(res.Findings, model.Finding{
 				ID:        "CFG-COM-002",
 				Category:  model.CatConfig,
@@ -246,7 +275,7 @@ func checkGitHygiene(
 				Severity:  model.SevInfo,
 				Status:    model.StatusPass,
 				Title:     fmt.Sprintf("%s is covered by .gitignore", targetEnv),
-				Message:   "Matching ignore rule found in .gitignore.",
+				Message:   sourceNote,
 				Fix:       "No action needed.",
 				File:      ".gitignore",
 				Source:    "adapter",
@@ -254,7 +283,7 @@ func checkGitHygiene(
 		}
 	}
 
-	if _, err := exec.LookPath("git"); err != nil {
+	if !gitAvailable {
 		res.Findings = append(res.Findings, model.Finding{
 			ID:        "ENV-COM-002",
 			Category:  model.CatEnvironment,
@@ -289,8 +318,7 @@ func checkGitHygiene(
 		})
 	}
 
-	inRepo, _, repoErr := RunCommand(ctx, rootDir, DefaultCommandTimeout, "git", "rev-parse", "--is-inside-work-tree")
-	if repoErr != nil || inRepo != "true" {
+	if !inRepo {
 		return
 	}
 
@@ -309,6 +337,19 @@ func checkGitHygiene(
 			Source:    "adapter",
 		})
 	}
+}
+
+func checkEnvIgnoreViaGit(ctx context.Context, rootDir, targetEnv string) (ignored bool, ok bool) {
+	norm := strings.TrimPrefix(filepath.ToSlash(targetEnv), "./")
+	_, _, err := RunCommand(ctx, rootDir, DefaultCommandTimeout, "git", "check-ignore", "-q", "--no-index", "--", norm)
+	if err == nil {
+		return true, true
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+		return false, true
+	}
+	return false, false
 }
 
 func isEnvIgnoredByGitignore(gitignorePath, targetEnv string) (bool, bool, error) {
@@ -354,10 +395,24 @@ func isEnvIgnoredByGitignore(gitignorePath, targetEnv string) (bool, bool, error
 }
 
 func matchEnvIgnoreRule(pattern, target string) bool {
-	p := strings.TrimPrefix(filepath.ToSlash(pattern), "/")
-	t := strings.TrimPrefix(filepath.ToSlash(target), "/")
+	p := strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(pattern)), "/")
+	t := strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(target)), "/")
 	if p == t {
 		return true
+	}
+	if strings.HasPrefix(p, "**/") {
+		sub := strings.TrimPrefix(p, "**/")
+		if sub == t {
+			return true
+		}
+		if !strings.Contains(sub, "/") {
+			if sub == filepath.Base(t) {
+				return true
+			}
+			if matched, err := filepath.Match(sub, filepath.Base(t)); err == nil && matched {
+				return true
+			}
+		}
 	}
 	if t == ".env" && (p == ".env*" || p == "*.env") {
 		return true

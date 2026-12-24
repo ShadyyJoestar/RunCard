@@ -272,7 +272,9 @@ func inspectNodeProject(
 	}
 
 	if len(pkg.Dependencies) > 0 || len(pkg.DevDependencies) > 0 {
-		if !dirExists(filepath.Join(absDir, "node_modules")) {
+		localModules := dirExists(filepath.Join(absDir, "node_modules"))
+		hoistedModules := relDir != "." && dirExists(filepath.Join(rootDir, "node_modules"))
+		if !localModules && !hoistedModules {
 			installCmd := nodeInstallCommand(manager, hasLockfile)
 			res.Findings = append(res.Findings, model.Finding{
 				ID:        "DEP-NODE-001",
@@ -287,16 +289,24 @@ func inspectNodeProject(
 				Source:    "adapter",
 			})
 		} else {
+			title := fmt.Sprintf("node_modules present for %s", manifestFile)
+			msg := "Local dependency directory exists."
+			fileRef := relFile(relDir, "node_modules")
+			if !localModules && hoistedModules {
+				title = fmt.Sprintf("Hoisted root node_modules present for %s", manifestFile)
+				msg = "Workspace root node_modules/ directory exists."
+				fileRef = "node_modules"
+			}
 			res.Findings = append(res.Findings, model.Finding{
 				ID:        "DEP-NODE-001",
 				Category:  model.CatDependency,
 				Ecosystem: model.EcoNode,
 				Severity:  model.SevInfo,
 				Status:    model.StatusPass,
-				Title:     fmt.Sprintf("node_modules present for %s", manifestFile),
-				Message:   "Local dependency directory exists.",
+				Title:     title,
+				Message:   msg,
 				Fix:       "No action needed.",
-				File:      relFile(relDir, "node_modules"),
+				File:      fileRef,
 				Source:    "adapter",
 			})
 		}

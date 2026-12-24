@@ -103,7 +103,7 @@ func detectPHPRuntime(ctx context.Context, rootDir string, res *Result) (semver,
 		return semver{}, "", false
 	}
 
-	sv, _, verStr, ok := parseVersionParts(out)
+	sv, _, verStr, ok := parseVersionParts(extractPHPBanner(out))
 	if !ok {
 		res.Runtimes["php"] = model.RuntimeInfo{
 			Tool:    "php",
@@ -141,6 +141,16 @@ func detectPHPRuntime(ctx context.Context, rootDir string, res *Result) (semver,
 		Source:    "adapter",
 	})
 	return sv, verStr, true
+}
+
+func extractPHPBanner(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "PHP ") {
+			return trimmed
+		}
+	}
+	return out
 }
 
 func detectPHPExtensions(ctx context.Context, rootDir string) []string {
@@ -183,27 +193,45 @@ func detectComposerBinary(ctx context.Context, rootDir string, res *Result) {
 	}
 
 	out, _, err := RunCommand(ctx, rootDir, DefaultCommandTimeout, "composer", "--version")
-	if err == nil {
-		_, _, verStr, ok := parseVersionParts(out)
-		if ok {
-			res.Runtimes["composer"] = model.RuntimeInfo{
-				Tool:    "composer",
-				Version: verStr,
-				Status:  model.StatusPass,
-			}
+	if err != nil {
+		res.Runtimes["composer"] = model.RuntimeInfo{
+			Tool:    "composer",
+			Version: "error",
+			Status:  model.StatusWarn,
 		}
 		res.Findings = append(res.Findings, model.Finding{
 			ID:        "ENV-PHP-003",
 			Category:  model.CatEnvironment,
 			Ecosystem: model.EcoPHP,
-			Severity:  model.SevInfo,
-			Status:    model.StatusPass,
-			Title:     "Composer detected",
-			Message:   "Composer CLI is available.",
-			Fix:       "No action needed.",
+			Severity:  model.SevWarn,
+			Status:    model.StatusWarn,
+			Title:     "Failed to execute 'composer --version'",
+			Message:   fmt.Sprintf("Composer binary exists in PATH, but version check failed: %v", err),
+			Fix:       "Verify Composer works manually by running 'composer --version' in your terminal.",
 			Source:    "adapter",
 		})
+		return
 	}
+
+	_, _, verStr, ok := parseVersionParts(out)
+	if ok {
+		res.Runtimes["composer"] = model.RuntimeInfo{
+			Tool:    "composer",
+			Version: verStr,
+			Status:  model.StatusPass,
+		}
+	}
+	res.Findings = append(res.Findings, model.Finding{
+		ID:        "ENV-PHP-003",
+		Category:  model.CatEnvironment,
+		Ecosystem: model.EcoPHP,
+		Severity:  model.SevInfo,
+		Status:    model.StatusPass,
+		Title:     "Composer detected",
+		Message:   "Composer CLI is available.",
+		Fix:       "No action needed.",
+		Source:    "adapter",
+	})
 }
 
 func inspectPHPProject(

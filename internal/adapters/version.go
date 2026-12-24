@@ -14,10 +14,19 @@ const adapterMaxDepth = 2
 
 var (
 	defaultIgnoreDirs = []string{
-		"node_modules", "vendor", ".git", ".venv", "venv", "__pycache__", "dist", "build",
+		"node_modules",
+		"vendor",
+		".git",
+		".venv",
+		"venv",
+		"__pycache__",
+		"dist",
+		"build",
+		"testdata/fixtures",
 	}
-	reSemver  = regexp.MustCompile(`(\d+)(?:\.(\d+))?(?:\.(\d+))?`)
-	reOpSpace = regexp.MustCompile(`([<>!=^~]+)\s+`)
+	reRuntimeVersion    = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)
+	reConstraintVersion = regexp.MustCompile(`^[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?$`)
+	reOpSpace           = regexp.MustCompile(`([<>!=^~]+)\s+`)
 )
 
 type semver struct {
@@ -109,8 +118,36 @@ func cdPrefix(relDir, cmd string) string {
 	return "cd " + relDir + " && " + cmd
 }
 
+// parseVersionParts extracts a runtime version (requires at least major.minor)
+// so stray single integers in warning banners are not mistaken for versions.
 func parseVersionParts(raw string) (semver, int, string, bool) {
-	m := reSemver.FindStringSubmatch(raw)
+	m := reRuntimeVersion.FindStringSubmatch(raw)
+	if len(m) == 0 {
+		return semver{}, 0, "", false
+	}
+	major, err := strconv.Atoi(m[1])
+	if err != nil {
+		return semver{}, 0, "", false
+	}
+	minor, err := strconv.Atoi(m[2])
+	if err != nil {
+		return semver{}, 0, "", false
+	}
+	parts := 2
+	patch := 0
+	if m[3] != "" {
+		if v, convErr := strconv.Atoi(m[3]); convErr == nil {
+			patch = v
+			parts = 3
+		}
+	}
+	return semver{major: major, minor: minor, patch: patch}, parts, m[0], true
+}
+
+// parseConstraintVersionParts strictly parses a version token inside a range
+// expression (supports 1, 2, or 3 numeric segments with optional leading v/V).
+func parseConstraintVersionParts(raw string) (semver, int, string, bool) {
+	m := reConstraintVersion.FindStringSubmatch(strings.TrimSpace(raw))
 	if len(m) == 0 {
 		return semver{}, 0, "", false
 	}
@@ -121,16 +158,20 @@ func parseVersionParts(raw string) (semver, int, string, bool) {
 	parts := 1
 	minor, patch := 0, 0
 	if m[2] != "" {
-		if v, convErr := strconv.Atoi(m[2]); convErr == nil {
-			minor = v
-			parts = 2
+		v, convErr := strconv.Atoi(m[2])
+		if convErr != nil {
+			return semver{}, 0, "", false
 		}
+		minor = v
+		parts = 2
 	}
 	if m[3] != "" {
-		if v, convErr := strconv.Atoi(m[3]); convErr == nil {
-			patch = v
-			parts = 3
+		v, convErr := strconv.Atoi(m[3])
+		if convErr != nil {
+			return semver{}, 0, "", false
 		}
+		patch = v
+		parts = 3
 	}
 	return semver{major: major, minor: minor, patch: patch}, parts, m[0], true
 }
@@ -169,6 +210,7 @@ func checkVersionConstraint(actual semver, constraint string) (bool, bool) {
 	groups := strings.Split(cleaned, "|")
 
 	anySupported := false
+	hasUnsupported := false
 	for _, g := range groups {
 		g = strings.TrimSpace(g)
 		if g == "" {
@@ -176,6 +218,7 @@ func checkVersionConstraint(actual semver, constraint string) (bool, bool) {
 		}
 		ok, supported := evalConstraintGroup(actual, g)
 		if !supported {
+			hasUnsupported = true
 			continue
 		}
 		anySupported = true
@@ -183,7 +226,7 @@ func checkVersionConstraint(actual semver, constraint string) (bool, bool) {
 			return true, true
 		}
 	}
-	if !anySupported {
+	if hasUnsupported || !anySupported {
 		return false, false
 	}
 	return false, true
@@ -196,50 +239,23 @@ func evalConstraintGroup(actual semver, group string) (bool, bool) {
 		return false, false
 	}
 
-	anySupported := false
+	allMatched := true
 	for _, tok := range tokens {
 		ok, supported := evalSingleTerm(actual, tok)
 		if !supported {
-			continue
+			return false, false
 		}
-		anySupported = true
 		if !ok {
-			return false, true
+			allMatched = false
 		}
 	}
-	if !anySupported {
-		return false, false
-	}
-	return true, true
+	return allMatched, true
 }
 
 func evalSingleTerm(actual semver, term string) (bool, bool) {
 	t := strings.TrimSpace(term)
-	if t == "" || t == "*" || strings.EqualFold(t, "x") {
-		return true, true
-	}
-
-	// Wildcard like 20.x, 20.*, 8.2.x
-	if strings.Contains(t, "*") || strings.Contains(strings.ToLower(t), "x") {
-		segs := strings.Split(strings.TrimPrefix(t, "v"), ".")
-		if len(segs) >= 1 && !isWildcardSeg(segs[0]) {
-			maj, err := strconv.Atoi(segs[0])
-			if err != nil {
-				return false, false
-			}
-			if actual.major != maj {
-				return false, true
-			}
-			if len(segs) >= 2 && !isWildcardSeg(segs[1]) {
-				minVal, err := strconv.Atoi(segs[1])
-				if err != nil {
-					return false, false
-				}
-				return actual.minor == minVal, true
-			}
-			return true, true
-		}
-		return true, true
+	if t == "" {
+		return false, false
 	}
 
 	op := ""
@@ -247,12 +263,19 @@ func evalSingleTerm(actual semver, term string) (bool, bool) {
 	for _, candidate := range []string{">=", "<=", "!=", "==", "~=", ">", "<", "=", "^", "~"} {
 		if strings.HasPrefix(t, candidate) {
 			op = candidate
-			rest = strings.TrimPrefix(t, candidate)
+			rest = strings.TrimSpace(strings.TrimPrefix(t, candidate))
 			break
 		}
 	}
+	if rest == "" {
+		return false, false
+	}
 
-	target, parts, _, ok := parseVersionParts(rest)
+	if ok, supported, handled := evalWildcardTerm(actual, op, rest); handled {
+		return ok, supported
+	}
+
+	target, parts, _, ok := parseConstraintVersionParts(rest)
 	if !ok {
 		return false, false
 	}
@@ -321,6 +344,98 @@ func evalSingleTerm(actual semver, term string) (bool, bool) {
 		}
 		return compareSemver(actual, target) == 0, true
 	}
+}
+
+func evalWildcardTerm(actual semver, op, rest string) (ok bool, supported bool, handled bool) {
+	s := strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(rest), "v"), "V")
+	segs := strings.Split(s, ".")
+
+	hasWildcard := false
+	for _, seg := range segs {
+		if isWildcardSeg(seg) {
+			hasWildcard = true
+			break
+		}
+	}
+	if !hasWildcard {
+		return false, false, false
+	}
+	if len(segs) > 3 {
+		return false, false, true
+	}
+
+	if isWildcardSeg(segs[0]) {
+		for _, seg := range segs[1:] {
+			if !isWildcardSeg(seg) {
+				return false, false, true
+			}
+		}
+		switch op {
+		case "", "=", "==", ">=", "<=", "^", "~", "~=":
+			return true, true, true
+		case "!=", ">", "<":
+			return false, true, true
+		default:
+			return false, false, true
+		}
+	}
+
+	maj, err := strconv.Atoi(segs[0])
+	if err != nil || maj < 0 {
+		return false, false, true
+	}
+
+	// Major wildcard: e.g. 20.x, 20.*, 20.x.x
+	if (len(segs) == 2 && isWildcardSeg(segs[1])) ||
+		(len(segs) == 3 && isWildcardSeg(segs[1]) && isWildcardSeg(segs[2])) {
+		switch op {
+		case "", "=", "==", "^", "~", "~=":
+			return actual.major == maj, true, true
+		case "!=":
+			return actual.major != maj, true, true
+		case ">=":
+			return actual.major >= maj, true, true
+		case ">":
+			return actual.major > maj, true, true
+		case "<=":
+			return actual.major <= maj, true, true
+		case "<":
+			return actual.major < maj, true, true
+		default:
+			return false, false, true
+		}
+	}
+
+	// Minor wildcard: e.g. 8.2.x, ==3.12.*, !=3.11.*
+	if len(segs) == 3 && isWildcardSeg(segs[2]) {
+		minVal, convErr := strconv.Atoi(segs[1])
+		if convErr != nil || minVal < 0 {
+			return false, false, true
+		}
+		switch op {
+		case "", "=", "==", "~", "~=":
+			return actual.major == maj && actual.minor == minVal, true, true
+		case "^":
+			if maj > 0 {
+				return actual.major == maj && actual.minor >= minVal, true, true
+			}
+			return actual.major == 0 && actual.minor == minVal, true, true
+		case "!=":
+			return !(actual.major == maj && actual.minor == minVal), true, true
+		case ">=":
+			return actual.major > maj || (actual.major == maj && actual.minor >= minVal), true, true
+		case ">":
+			return actual.major > maj || (actual.major == maj && actual.minor > minVal), true, true
+		case "<=":
+			return actual.major < maj || (actual.major == maj && actual.minor <= minVal), true, true
+		case "<":
+			return actual.major < maj || (actual.major == maj && actual.minor < minVal), true, true
+		default:
+			return false, false, true
+		}
+	}
+
+	return false, false, true
 }
 
 func isWildcardSeg(seg string) bool {

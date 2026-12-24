@@ -39,7 +39,6 @@ type Adapter interface {
 func Registry() []Adapter {
 	return []Adapter{
 		NewCommonAdapter(),
-		NewGoAdapter(),
 		NewNodeAdapter(),
 		NewPythonAdapter(),
 		NewPHPAdapter(),
