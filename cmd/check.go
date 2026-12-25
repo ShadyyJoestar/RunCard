@@ -12,8 +12,58 @@ import (
 	"github.com/ShadyyJoestar/RunCard/internal/discovery"
 	"github.com/ShadyyJoestar/RunCard/internal/model"
 	"github.com/ShadyyJoestar/RunCard/internal/report"
+	"github.com/ShadyyJoestar/RunCard/internal/snapshot"
 	"github.com/spf13/cobra"
 )
+
+type inspectionResult struct {
+	Runtimes   map[string]model.RuntimeInfo
+	Extensions map[string][]string
+	EnvKeys    map[string]model.EnvKeyStatus
+	Findings   []model.Finding
+}
+
+func runInspection(
+	ctx context.Context,
+	disc discovery.Result,
+	cfg config.Config,
+	activeEcos []model.Ecosystem,
+) (inspectionResult, error) {
+	merged := inspectionResult{
+		Runtimes:   make(map[string]model.RuntimeInfo),
+		Extensions: make(map[string][]string),
+		EnvKeys:    make(map[string]model.EnvKeyStatus),
+		Findings:   make([]model.Finding, 0),
+	}
+
+	for _, adapter := range adapters.Registry() {
+		if adapter.ID() != model.EcoCommon && !slices.Contains(activeEcos, adapter.ID()) {
+			continue
+		}
+		detected, err := adapter.Detect(disc.RootDir)
+		if err != nil {
+			return merged, fmt.Errorf("detect %s: %w", adapter.ID(), err)
+		}
+		if !detected {
+			continue
+		}
+		res, err := adapter.Inspect(ctx, disc.RootDir, cfg)
+		if err != nil {
+			return merged, fmt.Errorf("inspect %s: %w", adapter.ID(), err)
+		}
+		for k, v := range res.Runtimes {
+			merged.Runtimes[k] = v
+		}
+		for k, v := range res.Extensions {
+			merged.Extensions[k] = v
+		}
+		for k, v := range res.EnvKeys {
+			merged.EnvKeys[k] = v
+		}
+		merged.Findings = append(merged.Findings, res.Findings...)
+	}
+	return merged, nil
+}
 
 var checkCmd = &cobra.Command{
 	Use:   "check",
@@ -24,12 +74,22 @@ var checkCmd = &cobra.Command{
 			ctx = context.Background()
 		}
 
+		format, err := validateFormat(flagFormat, "terminal", "json")
+		if err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
+			os.Exit(2)
+		}
 		if err := discovery.ValidateOnlyFilter(flagOnly); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
 		}
 
-		cfg := config.Default()
+		cfg, _, _, err := config.Load(flagDir)
+		if err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
+			os.Exit(2)
+		}
+
 		disc, err := discovery.Discover(flagDir, cfg)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -37,45 +97,59 @@ var checkCmd = &cobra.Command{
 		}
 
 		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, flagOnly)
-		allFindings := make([]model.Finding, 0)
-
-		for _, adapter := range adapters.Registry() {
-			if adapter.ID() != model.EcoCommon && !slices.Contains(activeEcos, adapter.ID()) {
-				continue
-			}
-			detected, detErr := adapter.Detect(disc.RootDir)
-			if detErr != nil {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Error: detect %s: %v\n", adapter.ID(), detErr)
-				os.Exit(2)
-			}
-			if !detected {
-				continue
-			}
-			res, inspErr := adapter.Inspect(ctx, disc.RootDir, cfg)
-			if inspErr != nil {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Error: inspect %s: %v\n", adapter.ID(), inspErr)
-				os.Exit(2)
-			}
-			allFindings = append(allFindings, res.Findings...)
-		}
-
-		noColor := shouldDisableColor(cmd.OutOrStdout())
-		host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
-		if err := report.RenderTerminal(
-			cmd.OutOrStdout(),
-			disc.ProjectName,
-			activeEcos,
-			host,
-			"v"+Version,
-			allFindings,
-			noColor,
-		); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Error: render report: %v\n", err)
+		insp, err := runInspection(ctx, disc, cfg, activeEcos)
+		if err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
 		}
 
-		if report.Summarize(allFindings).Fail > 0 {
-			os.Exit(1)
+		exitCode := cfg.ExitCode(insp.Findings, flagStrict)
+		w, closeFn, err := outputWriter(cmd.OutOrStdout(), flagOut)
+		if err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
+			os.Exit(2)
+		}
+
+		var renderErr error
+		if format == "json" {
+			snap := snapshot.Build(snapshot.BuildInput{
+				ToolVersion: Version,
+				OS:          runtime.GOOS,
+				Arch:        runtime.GOARCH,
+				ProjectName: disc.ProjectName,
+				Ecosystems:  activeEcos,
+				Runtimes:    insp.Runtimes,
+				Extensions:  insp.Extensions,
+				EnvKeys:     insp.EnvKeys,
+				Findings:    insp.Findings,
+			})
+			renderErr = report.RenderJSON(w, snap)
+		} else {
+			noColor := shouldDisableColor(w, flagOut)
+			host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
+			renderErr = report.RenderTerminalWithExit(
+				w,
+				disc.ProjectName,
+				activeEcos,
+				host,
+				"v"+Version,
+				insp.Findings,
+				noColor,
+				exitCode,
+			)
+		}
+
+		closeErr := closeFn()
+		if renderErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: render report: %v\n", renderErr)
+			os.Exit(2)
+		}
+		if closeErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: close output: %v\n", closeErr)
+			os.Exit(2)
+		}
+		if exitCode != 0 {
+			os.Exit(exitCode)
 		}
 	},
 }

@@ -42,6 +42,24 @@ func RenderTerminal(
 	findings []model.Finding,
 	noColor bool,
 ) error {
+	sum := Summarize(findings)
+	exitCode := 0
+	if sum.Fail > 0 {
+		exitCode = 1
+	}
+	return RenderTerminalWithExit(w, projectName, ecosystems, host, toolVersion, findings, noColor, exitCode)
+}
+
+func RenderTerminalWithExit(
+	w io.Writer,
+	projectName string,
+	ecosystems []model.Ecosystem,
+	host string,
+	toolVersion string,
+	findings []model.Finding,
+	noColor bool,
+	exitCode int,
+) error {
 	ecoNames := make([]string, 0, len(ecosystems))
 	for _, eco := range ecosystems {
 		ecoNames = append(ecoNames, string(eco))
@@ -93,11 +111,6 @@ func RenderTerminal(
 	}
 
 	sum := Summarize(findings)
-	exitCode := 0
-	if sum.Fail > 0 {
-		exitCode = 1
-	}
-
 	if _, err := fmt.Fprintln(w, line); err != nil {
 		return err
 	}
