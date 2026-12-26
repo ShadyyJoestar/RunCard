@@ -13,6 +13,7 @@ type RuleFile struct {
 
 type Rule struct {
 	ID             string                `yaml:"id"`
+	Enabled        *bool                 `yaml:"enabled,omitempty"`
 	Category       model.FindingCategory `yaml:"category"`
 	Ecosystem      model.Ecosystem       `yaml:"ecosystem"`
 	Severity       model.Severity        `yaml:"severity"`
@@ -31,6 +32,7 @@ type CompiledRule struct {
 	ExcludeRe  *regexp.Regexp
 	Extensions []string
 	Mask       bool
+	Enabled    bool
 }
 
 type ScanOptions struct {

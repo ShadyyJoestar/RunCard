@@ -479,14 +479,7 @@ func inspectLaravelEnv(path string) (hasAppKey, appKeyEmpty, appDebugTrue bool) 
 			continue
 		}
 		key := strings.TrimSpace(rawKey)
-		val := strings.TrimSpace(rawVal)
-		if len(val) >= 2 && strings.HasPrefix(val, `"`) && strings.HasSuffix(val, `"`) {
-			val = val[1 : len(val)-1]
-		} else if len(val) >= 2 && strings.HasPrefix(val, `'`) && strings.HasSuffix(val, `'`) {
-			val = val[1 : len(val)-1]
-		} else if idx := strings.IndexByte(val, '#'); idx >= 0 {
-			val = strings.TrimSpace(val[:idx])
-		}
+		val := parseEnvValue(rawVal)
 
 		switch key {
 		case "APP_KEY":
@@ -498,6 +491,26 @@ func inspectLaravelEnv(path string) (hasAppKey, appKeyEmpty, appDebugTrue bool) 
 		}
 	}
 	return hasAppKey, appKeyEmpty, appDebugTrue
+}
+
+func parseEnvValue(rawVal string) string {
+	v := strings.TrimSpace(rawVal)
+	if v == "" || strings.HasPrefix(v, "#") {
+		return ""
+	}
+	if v[0] == '"' || v[0] == '\'' {
+		quote := v[0]
+		if end := strings.IndexByte(v[1:], quote); end >= 0 {
+			return v[1 : 1+end]
+		}
+		return v[1:]
+	}
+	for i := 0; i < len(v); i++ {
+		if v[i] == '#' && i > 0 && (v[i-1] == ' ' || v[i-1] == '\t') {
+			return strings.TrimSpace(v[:i])
+		}
+	}
+	return v
 }
 
 func normalizeExtName(name string) string {

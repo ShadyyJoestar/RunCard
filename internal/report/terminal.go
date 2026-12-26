@@ -60,6 +60,35 @@ func RenderTerminalWithExit(
 	noColor bool,
 	exitCode int,
 ) error {
+	return RenderTerminalWithTitle(
+		w,
+		"Environment Check",
+		projectName,
+		ecosystems,
+		host,
+		toolVersion,
+		findings,
+		noColor,
+		exitCode,
+	)
+}
+
+func RenderTerminalWithTitle(
+	w io.Writer,
+	title string,
+	projectName string,
+	ecosystems []model.Ecosystem,
+	host string,
+	toolVersion string,
+	findings []model.Finding,
+	noColor bool,
+	exitCode int,
+) error {
+	reportTitle := strings.TrimSpace(title)
+	if reportTitle == "" {
+		reportTitle = "Environment Check"
+	}
+
 	ecoNames := make([]string, 0, len(ecosystems))
 	for _, eco := range ecosystems {
 		ecoNames = append(ecoNames, string(eco))
@@ -70,7 +99,7 @@ func RenderTerminalWithExit(
 	}
 
 	line := strings.Repeat("-", 73)
-	if _, err := fmt.Fprintf(w, "RunCard %s — Environment Check\n", toolVersion); err != nil {
+	if _, err := fmt.Fprintf(w, "RunCard %s — %s\n", toolVersion, reportTitle); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "Project: %s  |  Ecosystems: %s  |  Host: %s\n", projectName, ecoLabel, host); err != nil {
@@ -86,19 +115,9 @@ func RenderTerminalWithExit(
 			return err
 		}
 		if f.Status == model.StatusWarn || f.Status == model.StatusFail {
-			if f.File != "" {
-				loc := f.File
-				if f.Line > 0 {
-					loc = fmt.Sprintf("%s:%d", f.File, f.Line)
-				}
-				if f.MatchMasked != "" {
-					if _, err := fmt.Fprintf(w, "       Loc: %s  |  Match: %s\n", loc, f.MatchMasked); err != nil {
-						return err
-					}
-				} else {
-					if _, err := fmt.Fprintf(w, "       Loc: %s\n", loc); err != nil {
-						return err
-					}
+			if locLine := formatFindingLocation(f); locLine != "" {
+				if _, err := fmt.Fprintf(w, "       %s\n", locLine); err != nil {
+					return err
 				}
 			}
 			if _, err := fmt.Fprintf(w, "       Why: %s\n", f.Message); err != nil {
@@ -120,6 +139,24 @@ func RenderTerminalWithExit(
 		sum.Pass, sum.Warn, sum.Fail, sum.Skipped, exitCode,
 	)
 	return err
+}
+
+func formatFindingLocation(f model.Finding) string {
+	loc := strings.TrimSpace(f.File)
+	if loc != "" && f.Line > 0 {
+		loc = fmt.Sprintf("%s:%d", loc, f.Line)
+	}
+	masked := strings.TrimSpace(f.MatchMasked)
+	switch {
+	case loc != "" && masked != "":
+		return fmt.Sprintf("Loc: %s  |  Match: %s", loc, masked)
+	case loc != "":
+		return fmt.Sprintf("Loc: %s", loc)
+	case masked != "":
+		return fmt.Sprintf("Match: %s", masked)
+	default:
+		return ""
+	}
 }
 
 func formatBadge(status model.CheckStatus, noColor bool) string {

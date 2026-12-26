@@ -152,8 +152,8 @@ func RenderDiffTerminal(
 				return err
 			}
 			if f.Status == model.StatusWarn || f.Status == model.StatusFail {
-				if f.File != "" {
-					if _, err := fmt.Fprintf(w, "         Loc: %s\n", f.File); err != nil {
+				if locLine := formatFindingLocation(f); locLine != "" {
+					if _, err := fmt.Fprintf(w, "         %s\n", locLine); err != nil {
 						return err
 					}
 				}

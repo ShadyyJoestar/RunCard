@@ -167,16 +167,49 @@ func (c *Config) Validate() error {
 }
 
 func (c Config) ShouldFail(findings []model.Finding, strictFlag bool) bool {
-	strict := strictFlag || c.Policy.Strict || c.Policy.FailOnSeverity == model.SevWarn
-	for _, f := range findings {
-		if f.Status == model.StatusFail {
-			return true
+	threshold := severityRank(c.Policy.FailOnSeverity)
+	if c.Policy.FailOnSeverity == "" {
+		threshold = severityRank(model.SevHigh)
+	}
+	if strictFlag || c.Policy.Strict {
+		warnRank := severityRank(model.SevWarn)
+		if warnRank < threshold {
+			threshold = warnRank
 		}
-		if strict && f.Status == model.StatusWarn {
+	}
+
+	for _, f := range findings {
+		if f.Status != model.StatusFail && f.Status != model.StatusWarn {
+			continue
+		}
+		sev := f.Severity
+		if sev == "" {
+			if f.Status == model.StatusFail {
+				sev = model.SevHigh
+			} else {
+				sev = model.SevWarn
+			}
+		}
+		if severityRank(sev) >= threshold {
 			return true
 		}
 	}
 	return false
+}
+
+func severityRank(sev model.Severity) int {
+	switch model.Severity(strings.ToLower(strings.TrimSpace(string(sev)))) {
+	case model.SevCritical:
+		return 3
+	case model.SevHigh:
+		return 2
+	case model.SevWarn:
+		return 1
+	case model.SevInfo:
+		return 0
+	default:
+		return 0
+	}
 }
 
 func (c Config) ExitCode(findings []model.Finding, strictFlag bool) int {

@@ -199,11 +199,7 @@ func parseEnvKeyStatus(path string) (map[string]model.EnvKeyStatus, bool, error)
 			continue
 		}
 
-		val := strings.TrimSpace(rawVal)
-		if val == `""` || val == `''` || strings.HasPrefix(val, "#") {
-			val = ""
-		}
-		if val == "" {
+		if isEnvValueEmpty(rawVal) {
 			keys[key] = model.EnvEmpty
 		} else {
 			keys[key] = model.EnvPresent
@@ -214,6 +210,21 @@ func parseEnvKeyStatus(path string) (map[string]model.EnvKeyStatus, bool, error)
 		return nil, true, err
 	}
 	return keys, true, nil
+}
+
+func isEnvValueEmpty(rawVal string) bool {
+	v := strings.TrimSpace(rawVal)
+	if v == "" || strings.HasPrefix(v, "#") {
+		return true
+	}
+	if v[0] == '"' || v[0] == '\'' {
+		quote := v[0]
+		if end := strings.IndexByte(v[1:], quote); end >= 0 {
+			return strings.TrimSpace(v[1:1+end]) == ""
+		}
+		return strings.TrimSpace(v[1:]) == ""
+	}
+	return false
 }
 
 func checkGitHygiene(

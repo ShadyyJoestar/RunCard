@@ -52,6 +52,9 @@ func LoadBuiltins() ([]CompiledRule, error) {
 				return nil, fmt.Errorf("duplicate built-in rule ID %q in %s", cr.Rule.ID, name)
 			}
 			seen[cr.Rule.ID] = struct{}{}
+			if !cr.Enabled {
+				continue
+			}
 			compiled = append(compiled, cr)
 		}
 	}
@@ -103,7 +106,8 @@ func LoadFromPath(path string) ([]CompiledRule, error) {
 }
 
 // LoadEffective loads built-in rules, overlays custom rules from customPath (if provided),
-// overrides matching IDs, and removes IDs listed in cfg.Scanner.DisableRules.
+// overrides matching IDs, removes rules marked enabled: false, and drops IDs listed in
+// cfg.Scanner.DisableRules.
 func LoadEffective(cfg config.Config, customPath string) ([]CompiledRule, error) {
 	builtins, err := LoadBuiltins()
 	if err != nil {
@@ -111,10 +115,8 @@ func LoadEffective(cfg config.Config, customPath string) ([]CompiledRule, error)
 	}
 
 	merged := make(map[string]CompiledRule, len(builtins))
-	order := make([]string, 0, len(builtins))
 	for _, cr := range builtins {
 		merged[cr.Rule.ID] = cr
-		order = append(order, cr.Rule.ID)
 	}
 
 	if strings.TrimSpace(customPath) != "" {
@@ -123,8 +125,9 @@ func LoadEffective(cfg config.Config, customPath string) ([]CompiledRule, error)
 			return nil, loadErr
 		}
 		for _, cr := range customs {
-			if _, exists := merged[cr.Rule.ID]; !exists {
-				order = append(order, cr.Rule.ID)
+			if !cr.Enabled {
+				delete(merged, cr.Rule.ID)
+				continue
 			}
 			merged[cr.Rule.ID] = cr
 		}
@@ -138,13 +141,22 @@ func LoadEffective(cfg config.Config, customPath string) ([]CompiledRule, error)
 		}
 	}
 
-	slices.Sort(order)
-	out := make([]CompiledRule, 0, len(order))
-	for _, id := range order {
+	ids := make([]string, 0, len(merged))
+	for id := range merged {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+
+	out := make([]CompiledRule, 0, len(ids))
+	for _, id := range ids {
 		if _, skip := disabled[id]; skip {
 			continue
 		}
-		out = append(out, merged[id])
+		cr := merged[id]
+		if !cr.Enabled {
+			continue
+		}
+		out = append(out, cr)
 	}
 	return out, nil
 }
@@ -174,6 +186,23 @@ func compileRule(r Rule) (CompiledRule, error) {
 	r.ID = strings.ToUpper(strings.TrimSpace(r.ID))
 	if r.ID == "" {
 		return CompiledRule{}, errors.New("id is required")
+	}
+
+	if r.Enabled != nil && !*r.Enabled {
+		if strings.TrimSpace(r.Pattern) != "" {
+			if _, err := regexp.Compile(r.Pattern); err != nil {
+				return CompiledRule{}, fmt.Errorf("invalid RE2 pattern %q: %w", r.Pattern, err)
+			}
+		}
+		if strings.TrimSpace(r.ExcludePattern) != "" {
+			if _, err := regexp.Compile(r.ExcludePattern); err != nil {
+				return CompiledRule{}, fmt.Errorf("invalid RE2 exclude_pattern %q: %w", r.ExcludePattern, err)
+			}
+		}
+		return CompiledRule{
+			Rule:    r,
+			Enabled: false,
+		}, nil
 	}
 
 	r.Category = model.FindingCategory(strings.ToLower(strings.TrimSpace(string(r.Category))))
@@ -249,5 +278,6 @@ func compileRule(r Rule) (CompiledRule, error) {
 		ExcludeRe:  excludeRe,
 		Extensions: exts,
 		Mask:       mask,
+		Enabled:    true,
 	}, nil
 }

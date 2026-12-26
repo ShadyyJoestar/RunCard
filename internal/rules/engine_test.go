@@ -197,6 +197,81 @@ rules:
 	}
 }
 
+func TestMaskMatchURLAndAssignment(t *testing.T) {
+	cases := []struct {
+		name      string
+		input     string
+		want      string
+		forbidden []string
+	}{
+		{
+			name:      "secret assignment with url",
+			input:     `secret = "postgres://user:SuperPass@db.internal:5432/app"`,
+			want:      `secret=****`,
+			forbidden: []string{"SuperPass", "user"},
+		},
+		{
+			name:      "db url assignment with query token",
+			input:     `db_url = "postgres://admin:TopSecret@db.local:5432/app?token=abc999"`,
+			want:      `db_url=postgres://****@db.local:5432/app?****`,
+			forbidden: []string{"TopSecret", "admin", "abc999"},
+		},
+		{
+			name:      "bare url with at-sign in password and path",
+			input:     `postgres://user:p@ss@db.local:5432/@team/app?key=xyz`,
+			want:      `postgres://****@db.local:5432/@team/app?****`,
+			forbidden: []string{"p@ss", "user", "xyz"},
+		},
+		{
+			name:      "json style key value",
+			input:     `"api_key": "FAKE_SECRET_DO_NOT_LEAK_998877"`,
+			want:      `"api_key":FAKE****`,
+			forbidden: []string{"FAKE_SECRET_DO_NOT_LEAK_998877", "998877"},
+		},
+		{
+			name:      "quoted standalone token",
+			input:     `"FAKE_TEST_KEY_DO_NOT_LEAK_998877"`,
+			want:      `FAKE****`,
+			forbidden: []string{"FAKE_TEST_KEY_DO_NOT_LEAK_998877", "998877"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := MaskMatch(tc.input)
+			if got != tc.want {
+				t.Errorf("MaskMatch(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+			for _, bad := range tc.forbidden {
+				if strings.Contains(got, bad) {
+					t.Errorf("MaskMatch(%q) leaked %q in %q", tc.input, bad, got)
+				}
+			}
+		})
+	}
+}
+
+func TestDisableRuleViaEnabledField(t *testing.T) {
+	dir := t.TempDir()
+	customPath := filepath.Join(dir, "disable.yaml")
+	customYAML := `version: "1.0"
+rules:
+  - id: SEC-JS-001
+    enabled: false
+`
+	writeTestFile(t, customPath, customYAML)
+
+	compiled, err := LoadEffective(config.Default(), customPath)
+	if err != nil {
+		t.Fatalf("LoadEffective failed: %v", err)
+	}
+	for _, cr := range compiled {
+		if cr.Rule.ID == "SEC-JS-001" {
+			t.Fatalf("SEC-JS-001 should be disabled via enabled: false")
+		}
+	}
+}
+
 func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {

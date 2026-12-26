@@ -14,27 +14,56 @@ func MaskMatch(raw string) string {
 		return "[PRIVATE KEY BLOCK]"
 	}
 
-	if scheme, rest, ok := strings.Cut(trimmed, "://"); ok {
-		if _, afterAt, hasAt := strings.Cut(rest, "@"); hasAt {
-			return scheme + "://****@" + afterAt
-		}
-		return "****"
-	}
+	schemeIdx := strings.Index(trimmed, "://")
+	assignIdx := strings.IndexAny(trimmed, "=:")
 
-	if idx := strings.IndexAny(trimmed, "=:"); idx > 0 && idx < len(trimmed)-1 {
-		key := strings.TrimSpace(trimmed[:idx])
-		sep := trimmed[idx : idx+1]
-		val := strings.TrimSpace(trimmed[idx+1:])
-		val = trimWrappingQuotes(val)
+	// Parse key=value / key: value assignments before URL schemes so strings like
+	// secret = "postgres://user:pass@host" redact cleanly without corrupting the key.
+	if assignIdx > 0 && assignIdx < len(trimmed)-1 && (schemeIdx == -1 || assignIdx < schemeIdx) {
+		key := strings.TrimSpace(trimmed[:assignIdx])
+		sep := trimmed[assignIdx : assignIdx+1]
+		val := trimWrappingQuotes(strings.TrimSpace(trimmed[assignIdx+1:]))
 
 		lowerKey := strings.ToLower(key)
 		if strings.Contains(lowerKey, "pass") || strings.Contains(lowerKey, "secret") {
 			return key + sep + "****"
 		}
+		if strings.Contains(val, "://") {
+			return key + sep + maskURL(val)
+		}
 		return key + sep + maskToken(val)
 	}
 
-	return maskToken(trimWrappingQuotes(trimmed))
+	unquoted := trimWrappingQuotes(trimmed)
+	if strings.Contains(unquoted, "://") {
+		return maskURL(unquoted)
+	}
+
+	return maskToken(unquoted)
+}
+
+func maskURL(raw string) string {
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return "****"
+	}
+
+	authority := rest
+	suffix := ""
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
+		suffix = rest[end:]
+	}
+
+	at := strings.LastIndexByte(authority, '@')
+	if at < 0 {
+		return "****"
+	}
+	host := authority[at+1:]
+	if qIdx := strings.IndexByte(suffix, '?'); qIdx >= 0 {
+		suffix = suffix[:qIdx] + "?****"
+	}
+	return scheme + "://****@" + host + suffix
 }
 
 func maskToken(val string) string {
