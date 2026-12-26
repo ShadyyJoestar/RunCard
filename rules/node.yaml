@@ -1,0 +1,94 @@
+version: "1.0"
+rules:
+  - id: SEC-JS-001
+    category: security
+    ecosystem: node
+    severity: high
+    title: Dynamic eval() execution detected
+    extensions: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+    pattern: '\beval\s*\('
+    exclude_pattern: '\.\s*eval\s*\('
+    message: eval() executes arbitrary JavaScript strings and can enable code injection when input is untrusted.
+    fix: Replace eval() with JSON.parse(), safe lookup maps, or explicit control flow.
+
+  - id: SEC-JS-002
+    category: security
+    ecosystem: node
+    severity: high
+    title: Dynamic new Function() constructor detected
+    extensions: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+    pattern: '\bnew\s+Function\s*\('
+    message: new Function() compiles arbitrary strings into executable code, similar to eval().
+    fix: Refactor to static functions or a declarative parser instead of dynamic code generation.
+
+  - id: SEC-JS-003
+    category: security
+    ecosystem: node
+    severity: high
+    title: React dangerouslySetInnerHTML usage detected
+    extensions: [".js", ".jsx", ".ts", ".tsx"]
+    pattern: '\bdangerouslySetInnerHTML\b'
+    message: Injecting unsanitized HTML via dangerouslySetInnerHTML exposes React apps to cross-site scripting (XSS).
+    fix: Render plain JSX text where possible; if HTML is required, sanitize it first with DOMPurify.
+
+  - id: SEC-JS-004
+    category: security
+    ecosystem: node
+    severity: warn
+    title: Direct DOM HTML injection sink detected
+    extensions: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+    pattern: '\.(?:innerHTML|outerHTML)\s*\+?=|\bdocument\.write(?:ln)?\s*\('
+    exclude_pattern: '=\s*["'']\s*["'']|DOMPurify\.sanitize|sanitizeHtml'
+    message: Writing dynamic strings directly to innerHTML/outerHTML/document.write can introduce XSS vulnerabilities.
+    fix: Prefer textContent, DOM node APIs, or sanitize HTML explicitly before assignment.
+
+  - id: SEC-JS-005
+    category: security
+    ecosystem: node
+    severity: high
+    title: Dynamic shell command in exec/execSync detected
+    extensions: [".js", ".ts", ".mjs", ".cjs"]
+    pattern: '\b(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|[^,)\n]*\+)'
+    exclude_pattern: 'RegExp'
+    message: Building shell command strings with template literals or concatenation risks command injection.
+    fix: Use execFile/execFileSync or spawn with an explicit argument array and shell disabled.
+
+  - id: SEC-JS-006
+    category: security
+    ecosystem: node
+    severity: high
+    title: Disabled TLS certificate verification detected
+    extensions: [".js", ".ts", ".mjs", ".cjs"]
+    pattern: 'rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["'']?0["'']?'
+    message: Disabling TLS verification exposes HTTPS requests to man-in-the-middle (MITM) attacks.
+    fix: "Remove rejectUnauthorized: false and configure a trusted CA certificate bundle instead."
+
+  - id: SEC-JS-007
+    category: security
+    ecosystem: node
+    severity: warn
+    title: Permissive wildcard CORS configuration detected
+    extensions: [".js", ".ts", ".mjs", ".cjs"]
+    pattern: '(?i)(?:Access-Control-Allow-Origin["'']?\s*[:=,]\s*["'']\*["'']|\borigin\s*:\s*["'']\*["'']|\bcors\s*\(\s*\))'
+    message: Allowing every origin via wildcard CORS can expose authenticated or sensitive API endpoints.
+    fix: Restrict CORS origins to an explicit allowlist configured via environment variables.
+
+  - id: SEC-JS-008
+    category: security
+    ecosystem: node
+    severity: warn
+    title: Weak cryptographic hash algorithm (MD5/SHA-1) detected
+    extensions: [".js", ".ts", ".mjs", ".cjs"]
+    pattern: 'createHash\s*\(\s*["''](?:md5|sha1)["'']\s*\)'
+    message: MD5 and SHA-1 are vulnerable to collision attacks and unsuitable for security-sensitive hashing.
+    fix: Use SHA-256 (or higher) for integrity checks, and bcrypt/argon2/scrypt for password hashing.
+
+  - id: SEC-JS-009
+    category: security
+    ecosystem: node
+    severity: critical
+    title: SQL query built with string concatenation or template literal
+    extensions: [".js", ".ts", ".mjs", ".cjs"]
+    pattern: '(?i)\.(?:query|execute)\s*\(\s*(?:`[^`]*(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{|["''](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'']*["'']\s*\+)'
+    message: Interpolating dynamic values directly into SQL statements can allow SQL injection.
+    fix: Use parameterized queries ($1, ?) or a query builder/ORM with bound parameters.

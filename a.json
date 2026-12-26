@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-26T07:44:55Z",
+  "tool_version": "0.1.0-dev",
+  "machine": {
+    "label": "laptop-revan",
+    "os": "windows",
+    "arch": "amd64"
+  },
+  "project": {
+    "name": "RunCard",
+    "ecosystems": [
+      "go",
+      "node"
+    ]
+  },
+  "runtimes": {
+    "git": {
+      "tool": "git",
+      "version": "git version 2.51.2.windows.1",
+      "status": "pass"
+    },
+    "go": {
+      "tool": "go",
+      "version": "1.27.5",
+      "required": "1.27.5",
+      "status": "pass"
+    },
+    "node": {
+      "tool": "node",
+      "version": "24.22.1",
+      "status": "pass"
+    }
+  },
+  "extensions": {},
+  "env_keys": {},
+  "findings": [
+    {
+      "id": "DEP-GO-001",
+      "category": "dependency",
+      "ecosystem": "go",
+      "severity": "info",
+      "status": "pass",
+      "title": "go.sum present for go.mod",
+      "message": "Module checksum file exists.",
+      "fix": "No action needed.",
+      "file": "go.sum",
+      "source": "adapter"
+    },
+    {
+      "id": "DEP-NODE-001",
+      "category": "dependency",
+      "ecosystem": "node",
+      "severity": "info",
+      "status": "pass",
+      "title": "node_modules present for web/package.json",
+      "message": "Local dependency directory exists.",
+      "fix": "No action needed.",
+      "file": "web/node_modules",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-COM-001",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Host platform detected: windows/amd64",
+      "message": "Recorded OS and architecture for cross-machine snapshot comparisons.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-COM-002",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Git detected (git version 2.51.2.windows.1)",
+      "message": "Git binary is available for repository hygiene checks.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-GO-001",
+      "category": "environment",
+      "ecosystem": "go",
+      "severity": "info",
+      "status": "pass",
+      "title": "Go 1.27.5 detected",
+      "message": "Go toolchain is installed and responsive.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-GO-002",
+      "category": "environment",
+      "ecosystem": "go",
+      "severity": "info",
+      "status": "pass",
+      "title": "Go 1.27.5 satisfies go.mod (1.27.5)",
+      "message": "Local Go version meets the module directive.",
+      "fix": "No action needed.",
+      "file": "go.mod",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-GO-003",
+      "category": "environment",
+      "ecosystem": "go",
+      "severity": "info",
+      "status": "pass",
+      "title": "Go build env: GOOS=windows GOARCH=amd64 CGO_ENABLED=0",
+      "message": "Recorded Go target environment for cross-machine build comparisons.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-NODE-001",
+      "category": "environment",
+      "ecosystem": "node",
+      "severity": "info",
+      "status": "pass",
+      "title": "Node.js v24.22.1 detected",
+      "message": "Node.js runtime is installed and responsive.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-NODE-003",
+      "category": "environment",
+      "ecosystem": "node",
+      "severity": "info",
+      "status": "pass",
+      "title": "Package manager 'npm' available",
+      "message": "Ready to manage dependencies for web/package.json.",
+      "fix": "No action needed.",
+      "file": "web/package.json",
+      "source": "adapter"
+    }
+  ],
+  "summary": {
+    "pass": 9,
+    "warn": 0,
+    "fail": 0,
+    "skipped": 0
+  }
+}

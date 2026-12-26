@@ -1,0 +1,30 @@
+# RunCard configuration (schema v1.0)
+# Docs: https://github.com/ShadyyJoestar/RunCard
+
+version: "1.0"
+project:
+    name: RunCard
+    ecosystems: []
+ignore_paths:
+    - node_modules
+    - vendor
+    - .git
+    - .venv
+    - venv
+    - __pycache__
+    - dist
+    - build
+    - testdata/fixtures
+scanner:
+    include_tests: false
+    max_file_size_kb: 1024
+    entropy_threshold: 4.2
+    custom_rules_dir: ""
+    disable_rules: []
+env:
+    example_file: .env.example
+    target_file: .env
+    require_gitignore: true
+policy:
+    strict: false
+    fail_on_severity: high

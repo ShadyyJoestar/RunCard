@@ -1,0 +1,94 @@
+version: "1.0"
+rules:
+  - id: SEC-PHP-001
+    category: security
+    ecosystem: php
+    severity: high
+    title: Dynamic eval() execution detected
+    extensions: [".php", ".phtml"]
+    pattern: '\beval\s*\('
+    message: eval() executes arbitrary PHP strings and can lead to remote code execution.
+    fix: Eliminate eval() and use explicit functions, closures, or safe templating.
+
+  - id: SEC-PHP-002
+    category: security
+    ecosystem: php
+    severity: high
+    title: OS shell execution function detected
+    extensions: [".php", ".phtml"]
+    pattern: '\b(?:shell_exec|passthru|proc_open|popen|system)\s*\(|\bexec\s*\([^;\n]*\$'
+    message: Calling shell execution functions with dynamic input risks OS command injection.
+    fix: Avoid shell calls where native PHP APIs exist; otherwise use escapeshellarg() and strict allowlists.
+
+  - id: SEC-PHP-003
+    category: security
+    ecosystem: php
+    severity: high
+    title: Unsafe PHP unserialize() call detected
+    extensions: [".php", ".phtml"]
+    pattern: '\bunserialize\s*\('
+    exclude_pattern: 'allowed_classes\s*[''"]?\s*=>\s*false'
+    message: Passing untrusted data to unserialize() can trigger PHP object injection attacks.
+    fix: Prefer json_decode() for serialized payloads, or pass ['allowed_classes' => false].
+
+  - id: SEC-PHP-004
+    category: security
+    ecosystem: php
+    severity: warn
+    title: Weak cryptographic hash (md5/sha1) detected
+    extensions: [".php", ".phtml"]
+    pattern: '\b(?:md5|sha1)\s*\('
+    exclude_pattern: 'password_hash|hash\s*\(\s*["'']sha256'
+    message: md5() and sha1() are cryptographically weak and unsafe for passwords or security tokens.
+    fix: Use password_hash()/password_verify() for passwords and hash('sha256', ...) for digests.
+
+  - id: SEC-PHP-005
+    category: security
+    ecosystem: php
+    severity: critical
+    title: Unsafe mysqli/mysql query string construction
+    extensions: [".php", ".phtml"]
+    pattern: '(?i)\b(?:mysql_query|mysqli_query)\s*\([^;\n]*(?:["''][^"'']*(?:SELECT|INSERT|UPDATE|DELETE)[^"'']*\$|\.\s*\$|\$_(?:GET|POST|REQUEST|COOKIE))'
+    message: Concatenating or interpolating variables directly into SQL queries enables SQL injection.
+    fix: Switch to PDO or mysqli prepared statements with bound parameters.
+
+  - id: SEC-PHP-006
+    category: security
+    ecosystem: php
+    severity: high
+    title: Raw Laravel SQL query with dynamic variable interpolation
+    extensions: [".php"]
+    pattern: '\b(?:DB::raw|whereRaw|orWhereRaw|selectRaw|orderByRaw|havingRaw)\s*\(\s*"[^"]*\$|\b(?:DB::raw|whereRaw|orWhereRaw|selectRaw|orderByRaw|havingRaw)\s*\([^;\n]*\.\s*\$'
+    message: Interpolating PHP variables into Laravel raw SQL helpers bypasses automatic query binding.
+    fix: Use '?' bindings (e.g. whereRaw('status = ?', [$status])) instead of string interpolation.
+
+  - id: SEC-PHP-007
+    category: security
+    ecosystem: php
+    severity: warn
+    title: Unescaped Blade output ({!! !!}) detected
+    extensions: [".blade.php"]
+    pattern: '\{!!\s*[^!]+!!\}'
+    exclude_pattern: 'csrf|@json|json_encode'
+    message: Unescaped Blade tags render raw HTML and can introduce XSS if input is user-controlled.
+    fix: Prefer escaped {{ ... }} syntax unless the HTML has been explicitly sanitized.
+
+  - id: SEC-PHP-008
+    category: security
+    ecosystem: php
+    severity: high
+    title: Disabled cURL TLS verification detected
+    extensions: [".php", ".phtml"]
+    pattern: 'CURLOPT_SSL_VERIFYPEER\s*,\s*(?:false|0)\b'
+    message: Turning off CURLOPT_SSL_VERIFYPEER exposes outbound requests to MITM interception.
+    fix: Keep CURLOPT_SSL_VERIFYPEER enabled and configure CURLOPT_CAINFO with a trusted CA bundle.
+
+  - id: SEC-PHP-009
+    category: security
+    ecosystem: php
+    severity: high
+    title: Unsafe extract() on HTTP superglobal detected
+    extensions: [".php", ".phtml"]
+    pattern: '\bextract\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)\b'
+    message: Calling extract() on request superglobals allows attackers to overwrite arbitrary local variables.
+    fix: Access expected keys explicitly (e.g. $request->input('name') or filter_input()).

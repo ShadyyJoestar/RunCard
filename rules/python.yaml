@@ -1,0 +1,93 @@
+version: "1.0"
+rules:
+  - id: SEC-PY-001
+    category: security
+    ecosystem: python
+    severity: high
+    title: subprocess invoked with shell=True
+    extensions: [".py"]
+    pattern: '\bsubprocess\.(?:run|Popen|call|check_call|check_output)\s*\([^#\n]*shell\s*=\s*True'
+    message: Running subprocess with shell=True passes commands through a system shell and risks command injection.
+    fix: Pass the command as a list of strings (e.g. ["ls", "-la"]) and set shell=False (the default).
+
+  - id: SEC-PY-002
+    category: security
+    ecosystem: python
+    severity: high
+    title: Unsafe shell call via os.system/os.popen
+    extensions: [".py"]
+    pattern: '\bos\.(?:system|popen)\s*\('
+    message: os.system() and os.popen() always invoke a shell and are prone to command injection and poor error handling.
+    fix: Replace with subprocess.run([...], shell=False, check=True).
+
+  - id: SEC-PY-003
+    category: security
+    ecosystem: python
+    severity: high
+    title: Unsafe deserialization via pickle/marshal
+    extensions: [".py"]
+    pattern: '\b(?:c?[Pp]ickle|marshal)\.(?:loads?|Unpickler)\s*\('
+    message: Deserializing untrusted data with pickle or marshal can execute arbitrary Python code.
+    fix: Use JSON or another non-executable format (e.g. msgpack, safetensors) for untrusted payloads.
+
+  - id: SEC-PY-004
+    category: security
+    ecosystem: python
+    severity: high
+    title: Dynamic eval() or exec() call detected
+    extensions: [".py"]
+    pattern: '\b(?:eval|exec)\s*\('
+    exclude_pattern: '\.\s*(?:eval|exec)\s*\(|ast\.literal_eval'
+    message: eval() and exec() evaluate arbitrary strings as Python code and enable code injection.
+    fix: Use ast.literal_eval() for safe literal parsing or explicit dispatch logic.
+
+  - id: SEC-PY-005
+    category: security
+    ecosystem: python
+    severity: high
+    title: Unsafe yaml.load() without SafeLoader
+    extensions: [".py"]
+    pattern: '\byaml\.load\s*\('
+    exclude_pattern: 'SafeLoader|CSafeLoader|BaseLoader|safe_load'
+    message: PyYAML's yaml.load() without SafeLoader can instantiate arbitrary Python objects.
+    fix: Replace with yaml.safe_load() or pass Loader=yaml.SafeLoader explicitly.
+
+  - id: SEC-PY-006
+    category: security
+    ecosystem: python
+    severity: high
+    title: Disabled TLS certificate verification (verify=False)
+    extensions: [".py"]
+    pattern: '\b(?:requests|httpx|session|client)\.[a-z_]+\s*\([^#\n]*verify\s*=\s*False'
+    message: Setting verify=False disables TLS certificate checks and exposes connections to MITM attacks.
+    fix: Remove verify=False and supply a valid CA bundle path via verify="/path/to/ca.pem" if needed.
+
+  - id: SEC-PY-007
+    category: security
+    ecosystem: python
+    severity: warn
+    title: Weak cryptographic hash algorithm (MD5/SHA-1) detected
+    extensions: [".py"]
+    pattern: '\bhashlib\.(?:md5|sha1)\s*\('
+    message: MD5 and SHA-1 are collision-prone and unsuitable for security-sensitive hashing or signatures.
+    fix: Use hashlib.sha256() for checksums, and argon2/bcrypt/scrypt for password hashing.
+
+  - id: SEC-PY-008
+    category: security
+    ecosystem: python
+    severity: warn
+    title: Debug mode enabled in Python web configuration
+    extensions: [".py"]
+    pattern: '(?:\.run\s*\([^#\n]*debug\s*=\s*True|\bDEBUG\s*=\s*True\b)'
+    message: Running Flask/Django with debug mode enabled can leak stack traces or interactive debuggers.
+    fix: Load debug mode from an environment variable defaulting to False before deploying or sharing publicly.
+
+  - id: SEC-PY-009
+    category: security
+    ecosystem: python
+    severity: critical
+    title: SQL query built with string formatting or concatenation
+    extensions: [".py"]
+    pattern: '(?i)\.execute\s*\(\s*(?:f["''](?:SELECT|INSERT|UPDATE|DELETE)\b|["''](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'']*["'']\s*(?:\+|%|\.format\s*\())'
+    message: Formatting dynamic values directly into SQL strings can lead to SQL injection.
+    fix: Use parameterized queries (e.g. cursor.execute("SELECT ... WHERE id = ?", (user_id,))).
