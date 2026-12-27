@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunCard — {{.Title}}</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #162032;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --pass: #22c55e;
+    --pass-bg: rgba(34, 197, 94, 0.14);
+    --warn: #eab308;
+    --warn-bg: rgba(234, 179, 8, 0.14);
+    --fail: #ef4444;
+    --fail-bg: rgba(239, 68, 68, 0.14);
+    --skip: #94a3b8;
+    --skip-bg: rgba(148, 163, 184, 0.14);
+    --accent: #38bdf8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+  }
+  header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .header-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    word-break: break-word;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .meta-row strong { color: var(--text); font-weight: 600; }
+  .exit-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+  }
+  .exit-ok { background: var(--pass-bg); color: var(--pass); border-color: rgba(34, 197, 94, 0.35); }
+  .exit-fail { background: var(--fail-bg); color: var(--fail); border-color: rgba(239, 68, 68, 0.35); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .kpi-val {
+    font-size: 26px;
+    font-weight: 800;
+    font-family: var(--mono);
+    margin-top: 4px;
+  }
+  .val-pass { color: var(--pass); }
+  .val-warn { color: var(--warn); }
+  .val-fail { color: var(--fail); }
+  .val-skip { color: var(--skip); }
+
+  .callout {
+    background: var(--warn-bg);
+    border: 1px solid rgba(234, 179, 8, 0.35);
+    color: #fde68a;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 13px;
+  }
+
+  section.panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  section.panel h2 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .section-sub {
+    margin: 14px 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 420px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    word-break: break-word;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge-pass, .badge-present { background: var(--pass-bg); color: var(--pass); }
+  .badge-warn, .badge-empty { background: var(--warn-bg); color: var(--warn); }
+  .badge-fail, .badge-missing { background: var(--fail-bg); color: var(--fail); }
+  .badge-skipped { background: var(--skip-bg); color: var(--skip); }
+  .badge-neutral { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+  .sev-critical { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+  .sev-high { background: var(--fail-bg); color: var(--fail); }
+  .sev-warn { background: var(--warn-bg); color: var(--warn); }
+  .sev-info { background: var(--skip-bg); color: var(--skip); }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .filters input, .filters select, .btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: var(--sans);
+  }
+  .filters input { flex: 1 1 220px; min-width: 180px; }
+  .btn { cursor: pointer; font-weight: 600; }
+  .btn:hover { border-color: var(--accent); }
+  .btn-copy {
+    padding: 4px 10px;
+    font-size: 12px;
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .btn-copy.copied {
+    background: var(--pass-bg);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: var(--pass);
+  }
+  .count-note { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+  .finding-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .finding-card summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 12px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .finding-card summary::-webkit-details-marker { display: none; }
+  .finding-id { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent); }
+  .finding-title { font-weight: 600; flex: 1 1 200px; word-break: break-word; }
+  .finding-body {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .finding-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    word-break: break-word;
+  }
+  .finding-row { margin: 6px 0; word-break: break-word; }
+  .fix-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .fix-box code {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #e2e8f0;
+    word-break: break-word;
+    flex: 1 1 220px;
+  }
+  .ext-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ext-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .ext-missing { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; background: var(--fail-bg); }
+  .ext-extra { border-color: rgba(234, 179, 8, 0.45); color: #fde68a; background: var(--warn-bg); }
+  .empty-state {
+    padding: 16px;
+    border-radius: 8px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+  }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 24px;
+  }
+  code.inline { font-family: var(--mono); font-size: 12px; color: #e2e8f0; }
+
+  @media (max-width: 600px) {
+    .container { padding: 12px 10px 36px; }
+    h1 { font-size: 19px; }
+    .count-note { margin-left: 0; width: 100%; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    header, .kpi, section.panel, .finding-card, .fix-box { background: #fff; color: #111; border-color: #cbd5e1; }
+    .filters, .btn-copy { display: none !important; }
+    .finding-body { display: block !important; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="brand">RunCard {{.ToolVersion}} · Local-First Standalone Report</div>
+        <h1>{{.Title}}</h1>
+      </div>
+      <span class="exit-pill {{if eq .ExitCode 0}}exit-ok{{else}}exit-fail{{end}}">Exit Code: {{.ExitCode}}</span>
+    </div>
+    <div class="meta-row">
+      {{if .IsDiff}}
+      <span>Baseline: <strong>{{.BaselineLabel}}</strong> ({{.BaselineOS}})</span>
+      <span>Target: <strong>{{.TargetLabel}}</strong> ({{.TargetOS}})</span>
+      {{else}}
+      <span>Project: <strong>{{.ProjectName}}</strong></span>
+      <span>Ecosystems: <strong>{{.EcosystemLabel}}</strong></span>
+      <span>Host: <strong>{{.Host}}</strong></span>
+      {{end}}
+      <span>Generated: <strong>{{.GeneratedAt}}</strong></span>
+      {{if .ShowScanStats}}
+      <span>Scanned: <strong>{{.FilesScanned}}</strong> files ({{.FilesSkipped}} skipped, {{.IgnoredMatches}} ignored)</span>
+      {{end}}
+    </div>
+  </header>
+
+  {{if .IsDiff}}
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Runtime Drift</div><div class="kpi-val {{if gt .RuntimeMismatches 0}}val-fail{{else}}val-pass{{end}}">{{.RuntimeMismatches}}</div></div>
+    <div class="kpi"><div class="kpi-label">Missing Ext</div><div class="kpi-val {{if gt .MissingExtCount 0}}val-fail{{else}}val-pass{{end}}">{{.MissingExtCount}}</div></div>
+    <div class="kpi"><div class="kpi-label">Env Regressed</div><div class="kpi-val {{if gt .EnvRegressed 0}}val-fail{{else}}val-pass{{end}}">{{.EnvRegressed}}</div></div>
+    <div class="kpi"><div class="kpi-label">Added</div><div class="kpi-val {{if gt .AddedCount 0}}val-warn{{else}}val-pass{{end}}">{{.AddedCount}}</div></div>
+    <div class="kpi"><div class="kpi-label">Resolved</div><div class="kpi-val val-pass">{{.ResolvedCount}}</div></div>
+  </div>
+
+  {{if .MachineChanged}}
+  <div class="callout">
+    <strong>OS/arch changed:</strong> {{.BaselineOS}} &rarr; {{.TargetOS}}. Cross-OS setups often hit filename case-sensitivity and CRLF/LF line-ending differences.
+  </div>
+  {{end}}
+
+  {{if .DiffRuntimes}}
+  <section class="panel">
+    <h2>Runtimes Comparison</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tool</th><th>Baseline ({{.BaselineLabel}})</th><th>Target ({{.TargetLabel}})</th><th>Status</th></tr></thead>
+        <tbody>
+        {{range .DiffRuntimes}}
+          <tr>
+            <td><code class="inline">{{.Tool}}</code></td>
+            <td>{{.AVersion}}</td>
+            <td>{{.BVersion}}</td>
+            <td><span class="badge badge-{{.Badge}}">{{.Detail}}</span></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if .DiffExtensions}}
+  <section class="panel">
+    <h2>Extensions Comparison</h2>
+    {{range .DiffExtensions}}
+    <div style="margin-bottom: 10px;">
+      <div class="section-sub">{{.Ecosystem}}</div>
+      <div class="ext-list">
+        {{range .MissingInB}}<span class="ext-tag ext-missing">- {{.}} (missing)</span>{{end}}
+        {{range .ExtraInB}}<span class="ext-tag ext-extra">+ {{.}} (extra)</span>{{end}}
+        {{if and (not .MissingInB) (not .ExtraInB)}}<span class="ext-tag">{{.CommonCount}} common (identical)</span>{{end}}
+      </div>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if .DiffEnvKeys}}
+  <section class="panel">
+    <h2>Environment Keys (Status Only — Zero Secret Leak)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Key</th><th>{{.BaselineLabel}}</th><th>{{.TargetLabel}}</th><th>Change</th></tr></thead>
+        <tbody>
+        {{range .DiffEnvKeys}}
+          <tr>
+            <td><code class="inline">{{.Key}}</code></td>
+            <td><span class="badge badge-{{.A}}">{{.A}}</span></td>
+            <td><span class="badge badge-{{.B}}">{{.B}}</span></td>
+            <td><span class="badge badge-{{.Badge}}">{{.Change}}</span></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  <section class="panel">
+    <h2>Findings Diff</h2>
+    {{template "filterBar"}}
+
+    <div id="findingsList">
+      {{if .AddedFindings}}
+      <div class="section-sub">New Findings in {{.TargetLabel}} ({{len .AddedFindings}})</div>
+      {{range .AddedFindings}}{{template "findingCard" .}}{{end}}
+      {{end}}
+
+      {{if .ResolvedFindings}}
+      <div class="section-sub">Resolved Findings ({{len .ResolvedFindings}})</div>
+      {{range .ResolvedFindings}}{{template "findingCard" .}}{{end}}
+      {{end}}
+
+      {{if and (not .OnlyChanges) .UnchangedFindings}}
+      <div class="section-sub">Unchanged Findings ({{len .UnchangedFindings}})</div>
+      {{range .UnchangedFindings}}{{template "findingCard" .}}{{end}}
+      {{end}}
+
+      {{if and (not .AddedFindings) (not .ResolvedFindings) (or .OnlyChanges (not .UnchangedFindings))}}
+      <div class="empty-state">No findings differences detected between snapshots.</div>
+      {{end}}
+    </div>
+    <div id="emptyFilterMsg" class="empty-state" hidden>No findings match your current filters.</div>
+  </section>
+
+  {{else}}
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Pass</div><div class="kpi-val val-pass">{{.Summary.Pass}}</div></div>
+    <div class="kpi"><div class="kpi-label">Warn</div><div class="kpi-val val-warn">{{.Summary.Warn}}</div></div>
+    <div class="kpi"><div class="kpi-label">Fail</div><div class="kpi-val val-fail">{{.Summary.Fail}}</div></div>
+    <div class="kpi"><div class="kpi-label">Skipped</div><div class="kpi-val val-skip">{{.Summary.Skipped}}</div></div>
+  </div>
+
+  {{if .Runtimes}}
+  <section class="panel">
+    <h2>Detected Runtimes</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tool</th><th>Active Version</th><th>Required</th><th>Status</th></tr></thead>
+        <tbody>
+        {{range .Runtimes}}
+          <tr>
+            <td><code class="inline">{{.Tool}}</code></td>
+            <td>{{.Version}}</td>
+            <td>{{.Required}}</td>
+            <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if .Extensions}}
+  <section class="panel">
+    <h2>Loaded Extensions</h2>
+    {{range .Extensions}}
+    <div style="margin-bottom: 10px;">
+      <div class="section-sub">{{.Ecosystem}} ({{len .Items}})</div>
+      <div class="ext-list">
+        {{range .Items}}<span class="ext-tag">{{.}}</span>{{end}}
+      </div>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if .EnvKeys}}
+  <section class="panel">
+    <h2>Environment Keys Matrix (Status Only — Values Never Recorded)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Key</th><th>Status</th></tr></thead>
+        <tbody>
+        {{range .EnvKeys}}
+          <tr>
+            <td><code class="inline">{{.Key}}</code></td>
+            <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  <section class="panel">
+    <h2>Findings ({{len .Findings}})</h2>
+    {{template "filterBar"}}
+
+    <div id="findingsList">
+      {{if .EmptyFindings}}
+      <div class="empty-state">No issues or findings reported. Environment looks clean.</div>
+      {{else}}
+      {{range .Findings}}{{template "findingCard" .}}{{end}}
+      {{end}}
+    </div>
+    <div id="emptyFilterMsg" class="empty-state" hidden>No findings match your current filters.</div>
+  </section>
+  {{end}}
+
+  <footer>
+    Generated locally by RunCard {{.ToolVersion}} · Zero external assets · Raw secret values and local .env contents are never exported.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const searchEl = document.getElementById('searchInput');
+  const catEl = document.getElementById('catFilter');
+  const sevEl = document.getElementById('sevFilter');
+  const statusEl = document.getElementById('statusFilter');
+  const resetEl = document.getElementById('resetFilters');
+  const countEl = document.getElementById('visibleCount');
+  const emptyEl = document.getElementById('emptyFilterMsg');
+  const cards = Array.from(document.querySelectorAll('.finding-card'));
+
+  function applyFilters() {
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const cat = catEl ? catEl.value : 'all';
+    const sev = sevEl ? sevEl.value : 'all';
+    const st = statusEl ? statusEl.value : 'all';
+
+    let visible = 0;
+    for (const card of cards) {
+      const okCat = cat === 'all' || card.dataset.category === cat;
+      const okSev = sev === 'all' || card.dataset.severity === sev;
+      const okSt = st === 'all' || card.dataset.status === st;
+      const okQ = q === '' || (card.dataset.search || '').includes(q);
+      const show = okCat && okSev && okSt && okQ;
+      card.hidden = !show;
+      if (show) visible++;
+    }
+
+    if (countEl) {
+      countEl.textContent = cards.length === 0 ? '0 items' : 'Showing ' + visible + ' of ' + cards.length;
+    }
+    if (emptyEl) {
+      emptyEl.hidden = !(cards.length > 0 && visible === 0);
+    }
+  }
+
+  for (const el of [searchEl, catEl, sevEl, statusEl]) {
+    if (el) el.addEventListener('input', applyFilters);
+    if (el && el.tagName === 'SELECT') el.addEventListener('change', applyFilters);
+  }
+  if (resetEl) {
+    resetEl.addEventListener('click', function () {
+      if (searchEl) searchEl.value = '';
+      if (catEl) catEl.value = 'all';
+      if (sevEl) sevEl.value = 'all';
+      if (statusEl) statusEl.value = 'all';
+      applyFilters();
+    });
+  }
+  applyFilters();
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  document.querySelectorAll('.btn-copy').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const text = btn.getAttribute('data-fix') || '';
+      if (!text) return;
+
+      const markDone = function (ok) {
+        btn.textContent = ok ? 'Copied!' : 'Select manually';
+        if (ok) btn.classList.add('copied');
+        setTimeout(function () {
+          btn.textContent = 'Copy Fix';
+          btn.classList.remove('copied');
+        }, 1500);
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () { markDone(true); }, function () { markDone(fallbackCopy(text)); });
+      } else {
+        markDone(fallbackCopy(text));
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
+
+{{define "filterBar"}}
+<div class="filters">
+  <input id="searchInput" type="search" placeholder="Search ID, title, file, message, or fix...">
+  <select id="catFilter" aria-label="Filter category">
+    <option value="all">All categories</option>
+    <option value="environment">environment</option>
+    <option value="dependency">dependency</option>
+    <option value="config">config</option>
+    <option value="security">security</option>
+    <option value="secret">secret</option>
+  </select>
+  <select id="sevFilter" aria-label="Filter severity">
+    <option value="all">All severities</option>
+    <option value="critical">critical</option>
+    <option value="high">high</option>
+    <option value="warn">warn</option>
+    <option value="info">info</option>
+  </select>
+  <select id="statusFilter" aria-label="Filter status">
+    <option value="all">All statuses</option>
+    <option value="fail">fail</option>
+    <option value="warn">warn</option>
+    <option value="pass">pass</option>
+    <option value="skipped">skipped</option>
+  </select>
+  <button id="resetFilters" type="button" class="btn">Reset</button>
+  <span id="visibleCount" class="count-note"></span>
+</div>
+{{end}}
+
+{{define "findingCard"}}
+<details class="finding-card" data-category="{{.Category}}" data-severity="{{.Severity}}" data-status="{{.Status}}" data-search="{{.SearchBlob}}"{{if .Expanded}} open{{end}}>
+  <summary>
+    <span class="badge badge-{{.Status}}">{{.Status}}</span>
+    <span class="badge sev-{{.Severity}}">{{.Severity}}</span>
+    <span class="finding-id">{{.ID}}</span>
+    <span class="finding-title">{{.Title}}</span>
+    <span class="badge badge-neutral">{{.Ecosystem}}</span>
+  </summary>
+  <div class="finding-body">
+    <div class="finding-meta">
+      <span>Category: {{.Category}}</span>
+      {{if .Source}}<span>Source: {{.Source}}</span>{{end}}
+      {{if .Location}}<span>Loc: {{.Location}}</span>{{end}}
+      {{if .MatchMasked}}<span>Match: {{.MatchMasked}}</span>{{end}}
+    </div>
+    <div class="finding-row"><strong>Why:</strong> {{.Message}}</div>
+    {{if .HasFix}}
+    <div class="fix-box">
+      <code>{{.Fix}}</code>
+      <button type="button" class="btn btn-copy" data-fix="{{.Fix}}">Copy Fix</button>
+    </div>
+    {{else if .Fix}}
+    <div class="finding-row"><strong>Fix:</strong> {{.Fix}}</div>
+    {{end}}
+  </div>
+</details>
+{{end}}

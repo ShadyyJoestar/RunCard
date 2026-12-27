@@ -74,7 +74,7 @@ var checkCmd = &cobra.Command{
 			ctx = context.Background()
 		}
 
-		format, err := validateFormat(flagFormat, "terminal", "json")
+		format, err := validateFormat(flagFormat, "terminal", "json", "html")
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
@@ -104,6 +104,7 @@ var checkCmd = &cobra.Command{
 		}
 
 		exitCode := cfg.ExitCode(insp.Findings, flagStrict)
+		host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 		w, closeFn, err := outputWriter(cmd.OutOrStdout(), flagOut)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -111,7 +112,8 @@ var checkCmd = &cobra.Command{
 		}
 
 		var renderErr error
-		if format == "json" {
+		switch format {
+		case "json":
 			snap := snapshot.Build(snapshot.BuildInput{
 				ToolVersion: Version,
 				OS:          runtime.GOOS,
@@ -124,9 +126,21 @@ var checkCmd = &cobra.Command{
 				Findings:    insp.Findings,
 			})
 			renderErr = report.RenderJSON(w, snap)
-		} else {
+		case "html":
+			renderErr = report.RenderHTML(w, report.HTMLInput{
+				Title:       "Environment Check",
+				ProjectName: disc.ProjectName,
+				Ecosystems:  activeEcos,
+				Host:        host,
+				ToolVersion: "v" + Version,
+				ExitCode:    exitCode,
+				Runtimes:    insp.Runtimes,
+				Extensions:  insp.Extensions,
+				EnvKeys:     insp.EnvKeys,
+				Findings:    insp.Findings,
+			})
+		default:
 			noColor := shouldDisableColor(w, flagOut)
-			host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 			renderErr = report.RenderTerminalWithExit(
 				w,
 				disc.ProjectName,

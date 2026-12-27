@@ -22,14 +22,14 @@ var (
 
 var doctorCmd = &cobra.Command{
 	Use:   "doctor",
-	Short: "Run environment checks and security scans together in one report",
+	Short: "Run full environment checks and security/secret scan together",
 	Run: func(cmd *cobra.Command, args []string) {
 		ctx := cmd.Context()
 		if ctx == nil {
 			ctx = context.Background()
 		}
 
-		format, err := validateFormat(flagFormat, "terminal", "json")
+		format, err := validateFormat(flagFormat, "terminal", "json", "html")
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
@@ -76,6 +76,7 @@ var doctorCmd = &cobra.Command{
 		allFindings = append(allFindings, scanRes.Findings...)
 
 		exitCode := cfg.ExitCode(allFindings, flagStrict)
+		host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 		w, closeFn, err := outputWriter(cmd.OutOrStdout(), flagOut)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -83,7 +84,8 @@ var doctorCmd = &cobra.Command{
 		}
 
 		var renderErr error
-		if format == "json" {
+		switch format {
+		case "json":
 			snap := snapshot.Build(snapshot.BuildInput{
 				ToolVersion: Version,
 				OS:          runtime.GOOS,
@@ -96,9 +98,25 @@ var doctorCmd = &cobra.Command{
 				Findings:    allFindings,
 			})
 			renderErr = report.RenderJSON(w, snap)
-		} else {
+		case "html":
+			renderErr = report.RenderHTML(w, report.HTMLInput{
+				Title:          "Full Health & Security Check",
+				ProjectName:    disc.ProjectName,
+				Ecosystems:     activeEcos,
+				Host:           host,
+				ToolVersion:    "v" + Version,
+				ExitCode:       exitCode,
+				Runtimes:       insp.Runtimes,
+				Extensions:     insp.Extensions,
+				EnvKeys:        insp.EnvKeys,
+				Findings:       allFindings,
+				ShowScanStats:  true,
+				FilesScanned:   scanRes.Stats.FilesScanned,
+				FilesSkipped:   scanRes.Stats.FilesSkipped,
+				IgnoredMatches: scanRes.Stats.IgnoredMatches,
+			})
+		default:
 			noColor := shouldDisableColor(w, flagOut)
-			host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 			renderErr = report.RenderTerminalWithTitle(
 				w,
 				"Full Health & Security Check",
@@ -110,6 +128,16 @@ var doctorCmd = &cobra.Command{
 				noColor,
 				exitCode,
 			)
+			if renderErr == nil {
+				_, renderErr = fmt.Fprintf(
+					w,
+					"Scan stats: %d rules loaded · %d files scanned · %d skipped · %d ignored\n",
+					scanRes.Stats.RulesLoaded,
+					scanRes.Stats.FilesScanned,
+					scanRes.Stats.FilesSkipped,
+					scanRes.Stats.IgnoredMatches,
+				)
+			}
 		}
 
 		closeErr := closeFn()

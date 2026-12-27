@@ -16,7 +16,7 @@ var diffCmd = &cobra.Command{
 	Short: "Compare two RunCard JSON v1.0 snapshots",
 	Args:  cobra.ExactArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
-		format, err := validateFormat(flagFormat, "terminal", "json")
+		format, err := validateFormat(flagFormat, "terminal", "json", "html")
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
@@ -33,14 +33,9 @@ var diffCmd = &cobra.Command{
 			os.Exit(2)
 		}
 
-		rawDiff := snapshot.Compare(snapA, snapB)
-		displayDiff := rawDiff
-		if flagDiffOnlyChanges {
-			displayDiff = snapshot.FilterChangesOnly(rawDiff)
-		}
-
+		diffRes := snapshot.Compare(snapA, snapB)
 		exitCode := 0
-		if flagStrict && snapshot.HasDiff(rawDiff) {
+		if flagStrict && snapshot.HasDiff(diffRes) {
 			exitCode = 1
 		}
 
@@ -51,11 +46,18 @@ var diffCmd = &cobra.Command{
 		}
 
 		var renderErr error
-		if format == "json" {
-			renderErr = report.RenderJSON(w, displayDiff)
-		} else {
+		switch format {
+		case "json":
+			out := diffRes
+			if flagDiffOnlyChanges {
+				out = snapshot.FilterChangesOnly(diffRes)
+			}
+			renderErr = report.RenderJSON(w, out)
+		case "html":
+			renderErr = report.RenderDiffHTML(w, diffRes, "v"+Version, flagDiffOnlyChanges, exitCode)
+		default:
 			noColor := shouldDisableColor(w, flagOut)
-			renderErr = report.RenderDiffTerminal(w, displayDiff, "v"+Version, flagDiffOnlyChanges, noColor, exitCode)
+			renderErr = report.RenderDiffTerminal(w, diffRes, "v"+Version, flagDiffOnlyChanges, noColor, exitCode)
 		}
 
 		closeErr := closeFn()
@@ -74,6 +76,6 @@ var diffCmd = &cobra.Command{
 }
 
 func init() {
-	diffCmd.Flags().BoolVar(&flagDiffOnlyChanges, "only-changes", false, "Hide unchanged runtimes, extensions, env keys, and findings")
+	diffCmd.Flags().BoolVar(&flagDiffOnlyChanges, "only-changes", false, "Show only differences and hide unchanged items")
 	rootCmd.AddCommand(diffCmd)
 }

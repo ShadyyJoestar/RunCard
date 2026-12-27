@@ -8,7 +8,6 @@ import (
 
 	"github.com/ShadyyJoestar/RunCard/internal/config"
 	"github.com/ShadyyJoestar/RunCard/internal/discovery"
-	"github.com/ShadyyJoestar/RunCard/internal/model"
 	"github.com/ShadyyJoestar/RunCard/internal/report"
 	"github.com/ShadyyJoestar/RunCard/internal/scanner"
 	"github.com/ShadyyJoestar/RunCard/internal/snapshot"
@@ -29,7 +28,7 @@ var scanCmd = &cobra.Command{
 			ctx = context.Background()
 		}
 
-		format, err := validateFormat(flagFormat, "terminal", "json")
+		format, err := validateFormat(flagFormat, "terminal", "json", "html")
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
 			os.Exit(2)
@@ -67,6 +66,7 @@ var scanCmd = &cobra.Command{
 		}
 
 		exitCode := cfg.ExitCode(scanRes.Findings, flagStrict)
+		host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
 		w, closeFn, err := outputWriter(cmd.OutOrStdout(), flagOut)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -74,7 +74,8 @@ var scanCmd = &cobra.Command{
 		}
 
 		var renderErr error
-		if format == "json" {
+		switch format {
+		case "json":
 			snap := snapshot.Build(snapshot.BuildInput{
 				ToolVersion: Version,
 				OS:          runtime.GOOS,
@@ -84,34 +85,33 @@ var scanCmd = &cobra.Command{
 				Findings:    scanRes.Findings,
 			})
 			renderErr = report.RenderJSON(w, snap)
-		} else {
-			noColor := shouldDisableColor(w, flagOut)
-			host := fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH)
-
-			fileWord := "files"
-			if scanRes.Stats.FilesScanned == 1 {
-				fileWord = "file"
-			}
-			emptyMsg := fmt.Sprintf("No security or secret issues found across %d scanned %s.", scanRes.Stats.FilesScanned, fileWord)
-			emptyStatus := model.StatusPass
-			if scanRes.Stats.FilesScanned == 0 {
-				emptyMsg = "No scannable source files found in this directory."
-				emptyStatus = model.StatusSkipped
-			}
-
-			renderErr = report.RenderTerminalWithOptions(w, report.TerminalOptions{
-				Title:         "Security Scan",
-				ProjectName:   disc.ProjectName,
-				Ecosystems:    activeEcos,
-				EmptyEcoLabel: "none detected (all rules active)",
-				EmptyMessage:  emptyMsg,
-				EmptyStatus:   emptyStatus,
-				Host:          host,
-				ToolVersion:   "v" + Version,
-				Findings:      scanRes.Findings,
-				NoColor:       noColor,
-				ExitCode:      exitCode,
+		case "html":
+			renderErr = report.RenderHTML(w, report.HTMLInput{
+				Title:          "Security & Secrets Scan",
+				ProjectName:    disc.ProjectName,
+				Ecosystems:     activeEcos,
+				Host:           host,
+				ToolVersion:    "v" + Version,
+				ExitCode:       exitCode,
+				Findings:       scanRes.Findings,
+				ShowScanStats:  true,
+				FilesScanned:   scanRes.Stats.FilesScanned,
+				FilesSkipped:   scanRes.Stats.FilesSkipped,
+				IgnoredMatches: scanRes.Stats.IgnoredMatches,
 			})
+		default:
+			noColor := shouldDisableColor(w, flagOut)
+			renderErr = report.RenderTerminalWithTitle(
+				w,
+				"Security Scan",
+				disc.ProjectName,
+				activeEcos,
+				host,
+				"v"+Version,
+				scanRes.Findings,
+				noColor,
+				exitCode,
+			)
 			if renderErr == nil {
 				_, renderErr = fmt.Fprintf(
 					w,
