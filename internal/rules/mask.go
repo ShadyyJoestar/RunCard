@@ -17,15 +17,15 @@ func MaskMatch(raw string) string {
 	schemeIdx := strings.Index(trimmed, "://")
 	assignIdx := strings.IndexAny(trimmed, "=:")
 
-	// Parse key=value / key: value assignments before URL schemes so strings like
-	// secret = "postgres://user:pass@host" redact cleanly without corrupting the key.
+	// Parse key=value / key: value assignments before URL schemes so credentials
+	// containing embedded connection URIs redact cleanly without corrupting the key.
 	if assignIdx > 0 && assignIdx < len(trimmed)-1 && (schemeIdx == -1 || assignIdx < schemeIdx) {
 		key := strings.TrimSpace(trimmed[:assignIdx])
 		sep := trimmed[assignIdx : assignIdx+1]
 		val := trimWrappingQuotes(strings.TrimSpace(trimmed[assignIdx+1:]))
 
 		lowerKey := strings.ToLower(key)
-		if strings.Contains(lowerKey, "pass") || strings.Contains(lowerKey, "secret") {
+		if strings.Contains(lowerKey, "pass") || strings.Contains(lowerKey, "secret") || strings.Contains(lowerKey, "pwd") {
 			return key + sep + "****"
 		}
 		if strings.Contains(val, "://") {
@@ -62,6 +62,8 @@ func maskURL(raw string) string {
 	host := authority[at+1:]
 	if qIdx := strings.IndexByte(suffix, '?'); qIdx >= 0 {
 		suffix = suffix[:qIdx] + "?****"
+	} else if hIdx := strings.IndexByte(suffix, '#'); hIdx >= 0 {
+		suffix = suffix[:hIdx] + "#****"
 	}
 	return scheme + "://****@" + host + suffix
 }

@@ -22,6 +22,15 @@ var (
 		"__pycache__",
 		"dist",
 		"build",
+		".next",
+		"out",
+		".turbo",
+		".nuxt",
+		".svelte-kit",
+		".output",
+		".vercel",
+		".cache",
+		"coverage",
 		"testdata/fixtures",
 	}
 	reRuntimeVersion    = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)

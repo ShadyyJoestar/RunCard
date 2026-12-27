@@ -68,7 +68,7 @@ rules:
     severity: warn
     title: Unescaped Blade output ({!! !!}) detected
     extensions: [".blade.php"]
-    pattern: '\{!!\s*[^!]+!!\}'
+    pattern: '\{!!\s*.+?\s*!!\}'
     exclude_pattern: 'csrf|@json|json_encode'
     message: Unescaped Blade tags render raw HTML and can introduce XSS if input is user-controlled.
     fix: Prefer escaped {{ ... }} syntax unless the HTML has been explicitly sanitized.

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T08:01:26Z",
+  "generated_at": "2026-12-26T17:41:07Z",
   "tool_version": "0.1.0-dev",
   "machine": {
     "label": "laptop-revan",
@@ -137,11 +137,25 @@
       "fix": "No action needed.",
       "file": "web/package.json",
       "source": "adapter"
+    },
+    {
+      "id": "SEC-SEC-010",
+      "category": "secret",
+      "ecosystem": "common",
+      "severity": "warn",
+      "status": "warn",
+      "title": "Hardcoded credential or secret assignment detected",
+      "message": "Assigning literal secret-like strings directly in code increases accidental exposure risk.",
+      "fix": "Read this value from environment variables (e.g. os.Getenv, process.env, os.getenv) and keep real values in untracked .env.",
+      "file": "internal/rules/mask.go",
+      "line": 21,
+      "match_masked": "secret=****",
+      "source": "yaml-rule"
     }
   ],
   "summary": {
     "pass": 9,
-    "warn": 0,
+    "warn": 1,
     "fail": 0,
     "skipped": 0
   }

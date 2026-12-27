@@ -43,7 +43,7 @@ func Execute() {
 func init() {
 	rootCmd.PersistentFlags().StringVar(&flagDir, "dir", ".", "Target project directory")
 	rootCmd.PersistentFlags().StringVar(&flagOnly, "only", "", "Comma-separated ecosystem filter (node,python,php,go)")
-	rootCmd.PersistentFlags().StringVar(&flagFormat, "format", "terminal", "Output format (terminal, json, html)")
+	rootCmd.PersistentFlags().StringVar(&flagFormat, "format", "terminal", "Output format (terminal, json)")
 	rootCmd.PersistentFlags().BoolVar(&flagStrict, "strict", false, "Treat warnings as failing checks (exit code 1)")
 	rootCmd.PersistentFlags().StringVar(&flagRules, "rules", "", "Path to custom YAML rules file or directory")
 	rootCmd.PersistentFlags().StringVar(&flagOut, "out", "", "Write output to file instead of stdout")

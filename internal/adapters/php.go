@@ -22,13 +22,9 @@ type composerJSON struct {
 	Require map[string]string `json:"require"`
 }
 
-func NewPHPAdapter() *PHPAdapter {
-	return &PHPAdapter{}
-}
+func NewPHPAdapter() *PHPAdapter { return &PHPAdapter{} }
 
-func (a *PHPAdapter) ID() model.Ecosystem {
-	return model.EcoPHP
-}
+func (a *PHPAdapter) ID() model.Ecosystem { return model.EcoPHP }
 
 func (a *PHPAdapter) Detect(rootDir string) (bool, error) {
 	return len(findManifestDirs(rootDir, nil, "composer.json", "artisan")) > 0, nil
@@ -479,7 +475,14 @@ func inspectLaravelEnv(path string) (hasAppKey, appKeyEmpty, appDebugTrue bool) 
 			continue
 		}
 		key := strings.TrimSpace(rawKey)
-		val := parseEnvValue(rawVal)
+		val := strings.TrimSpace(rawVal)
+		if len(val) >= 2 && strings.HasPrefix(val, `"`) && strings.HasSuffix(val, `"`) {
+			val = val[1 : len(val)-1]
+		} else if len(val) >= 2 && strings.HasPrefix(val, `'`) && strings.HasSuffix(val, `'`) {
+			val = val[1 : len(val)-1]
+		} else if idx := strings.IndexByte(val, '#'); idx >= 0 {
+			val = strings.TrimSpace(val[:idx])
+		}
 
 		switch key {
 		case "APP_KEY":
@@ -490,27 +493,10 @@ func inspectLaravelEnv(path string) (hasAppKey, appKeyEmpty, appDebugTrue bool) 
 			appDebugTrue = norm == "true" || norm == "1"
 		}
 	}
+	if scanner.Err() != nil {
+		return hasAppKey, appKeyEmpty, appDebugTrue
+	}
 	return hasAppKey, appKeyEmpty, appDebugTrue
-}
-
-func parseEnvValue(rawVal string) string {
-	v := strings.TrimSpace(rawVal)
-	if v == "" || strings.HasPrefix(v, "#") {
-		return ""
-	}
-	if v[0] == '"' || v[0] == '\'' {
-		quote := v[0]
-		if end := strings.IndexByte(v[1:], quote); end >= 0 {
-			return v[1 : 1+end]
-		}
-		return v[1:]
-	}
-	for i := 0; i < len(v); i++ {
-		if v[i] == '#' && i > 0 && (v[i-1] == ' ' || v[i-1] == '\t') {
-			return strings.TrimSpace(v[:i])
-		}
-	}
-	return v
 }
 
 func normalizeExtName(name string) string {

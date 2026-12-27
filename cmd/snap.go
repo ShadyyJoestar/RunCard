@@ -8,7 +8,9 @@ import (
 
 	"github.com/ShadyyJoestar/RunCard/internal/config"
 	"github.com/ShadyyJoestar/RunCard/internal/discovery"
+	"github.com/ShadyyJoestar/RunCard/internal/model"
 	"github.com/ShadyyJoestar/RunCard/internal/report"
+	"github.com/ShadyyJoestar/RunCard/internal/scanner"
 	"github.com/ShadyyJoestar/RunCard/internal/snapshot"
 	"github.com/spf13/cobra"
 )
@@ -57,6 +59,24 @@ var snapCmd = &cobra.Command{
 			os.Exit(2)
 		}
 
+		findings := make([]model.Finding, 0, len(insp.Findings))
+		findings = append(findings, insp.Findings...)
+
+		if flagSnapIncludeScan {
+			rulesPath := cfg.ResolveRulesPath(flagRules, disc.RootDir)
+			scanRes, scanErr := scanner.Run(ctx, disc.RootDir, cfg, scanner.Options{
+				Ecosystems:   activeEcos,
+				RulesPath:    rulesPath,
+				IncludeTests: cfg.Scanner.IncludeTests,
+				Audit:        false,
+			})
+			if scanErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", scanErr)
+				os.Exit(2)
+			}
+			findings = append(findings, scanRes.Findings...)
+		}
+
 		snap := snapshot.Build(snapshot.BuildInput{
 			ToolVersion:  Version,
 			MachineLabel: flagSnapLabel,
@@ -67,7 +87,7 @@ var snapCmd = &cobra.Command{
 			Runtimes:     insp.Runtimes,
 			Extensions:   insp.Extensions,
 			EnvKeys:      insp.EnvKeys,
-			Findings:     insp.Findings,
+			Findings:     findings,
 		})
 
 		w, closeFn, err := outputWriter(cmd.OutOrStdout(), flagOut)
@@ -98,6 +118,6 @@ var snapCmd = &cobra.Command{
 
 func init() {
 	snapCmd.Flags().StringVar(&flagSnapLabel, "label", "", "Machine label for the snapshot (defaults to hostname)")
-	snapCmd.Flags().BoolVar(&flagSnapIncludeScan, "include-scan", true, "Include security scan findings when scanner is enabled")
+	snapCmd.Flags().BoolVar(&flagSnapIncludeScan, "include-scan", true, "Include security scan findings in the snapshot")
 	rootCmd.AddCommand(snapCmd)
 }

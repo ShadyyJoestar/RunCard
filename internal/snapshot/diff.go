@@ -351,5 +351,5 @@ func diffFindings(a, b []model.Finding) model.FindingsDiff {
 }
 
 func findingKey(f model.Finding) string {
-	return f.ID + "::" + f.File + "::" + f.Title
+	return f.ID + "::" + f.File + "::" + string(f.Severity) + "::" + string(f.Status) + "::" + f.Title
 }

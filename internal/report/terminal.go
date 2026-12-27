@@ -16,6 +16,20 @@ const (
 	ansiGray   = "\x1b[90m"
 )
 
+type TerminalOptions struct {
+	Title         string
+	ProjectName   string
+	Ecosystems    []model.Ecosystem
+	EmptyEcoLabel string
+	EmptyMessage  string
+	EmptyStatus   model.CheckStatus
+	Host          string
+	ToolVersion   string
+	Findings      []model.Finding
+	NoColor       bool
+	ExitCode      int
+}
+
 func Summarize(findings []model.Finding) model.SnapshotSummary {
 	var sum model.SnapshotSummary
 	for _, f := range findings {
@@ -84,59 +98,85 @@ func RenderTerminalWithTitle(
 	noColor bool,
 	exitCode int,
 ) error {
-	reportTitle := strings.TrimSpace(title)
+	return RenderTerminalWithOptions(w, TerminalOptions{
+		Title:       title,
+		ProjectName: projectName,
+		Ecosystems:  ecosystems,
+		Host:        host,
+		ToolVersion: toolVersion,
+		Findings:    findings,
+		NoColor:     noColor,
+		ExitCode:    exitCode,
+	})
+}
+
+func RenderTerminalWithOptions(w io.Writer, opts TerminalOptions) error {
+	reportTitle := strings.TrimSpace(opts.Title)
 	if reportTitle == "" {
 		reportTitle = "Environment Check"
 	}
 
-	ecoNames := make([]string, 0, len(ecosystems))
-	for _, eco := range ecosystems {
+	ecoNames := make([]string, 0, len(opts.Ecosystems))
+	for _, eco := range opts.Ecosystems {
 		ecoNames = append(ecoNames, string(eco))
 	}
-	ecoLabel := "none detected (common only)"
+	ecoLabel := strings.TrimSpace(opts.EmptyEcoLabel)
+	if ecoLabel == "" {
+		ecoLabel = "none detected (common only)"
+	}
 	if len(ecoNames) > 0 {
 		ecoLabel = strings.Join(ecoNames, ", ")
 	}
 
 	line := strings.Repeat("-", 73)
-	if _, err := fmt.Fprintf(w, "RunCard %s — %s\n", toolVersion, reportTitle); err != nil {
+	if _, err := fmt.Fprintf(w, "RunCard %s — %s\n", opts.ToolVersion, reportTitle); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "Project: %s  |  Ecosystems: %s  |  Host: %s\n", projectName, ecoLabel, host); err != nil {
+	if _, err := fmt.Fprintf(w, "Project: %s  |  Ecosystems: %s  |  Host: %s\n", opts.ProjectName, ecoLabel, opts.Host); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, line); err != nil {
 		return err
 	}
 
-	for _, f := range findings {
-		badge := formatBadge(f.Status, noColor)
-		if _, err := fmt.Fprintf(w, "%s %-13s %s\n", badge, f.ID, f.Title); err != nil {
+	if len(opts.Findings) == 0 && strings.TrimSpace(opts.EmptyMessage) != "" {
+		emptyStatus := opts.EmptyStatus
+		if emptyStatus == "" {
+			emptyStatus = model.StatusPass
+		}
+		if _, err := fmt.Fprintf(w, "%s %s\n", formatBadge(emptyStatus, opts.NoColor), opts.EmptyMessage); err != nil {
 			return err
 		}
-		if f.Status == model.StatusWarn || f.Status == model.StatusFail {
-			if locLine := formatFindingLocation(f); locLine != "" {
-				if _, err := fmt.Fprintf(w, "       %s\n", locLine); err != nil {
+	} else {
+		for _, f := range opts.Findings {
+			badge := formatBadge(f.Status, opts.NoColor)
+			if _, err := fmt.Fprintf(w, "%s %-13s %s\n", badge, f.ID, f.Title); err != nil {
+				return err
+			}
+			if f.Status == model.StatusWarn || f.Status == model.StatusFail {
+				if locLine := formatFindingLocation(f); locLine != "" {
+					if _, err := fmt.Fprintf(w, "       %s\n", locLine); err != nil {
+						return err
+					}
+				}
+				if _, err := fmt.Fprintf(w, "       Why: %s\n", f.Message); err != nil {
 					return err
 				}
-			}
-			if _, err := fmt.Fprintf(w, "       Why: %s\n", f.Message); err != nil {
-				return err
-			}
-			if _, err := fmt.Fprintf(w, "       Fix: %s\n", f.Fix); err != nil {
-				return err
+				if _, err := fmt.Fprintf(w, "       Fix: %s\n", f.Fix); err != nil {
+					return err
+				}
 			}
 		}
 	}
 
-	sum := Summarize(findings)
+	sum := Summarize(opts.Findings)
 	if _, err := fmt.Fprintln(w, line); err != nil {
 		return err
 	}
 	_, err := fmt.Fprintf(
 		w,
 		"Summary: %d pass · %d warn · %d fail · %d skipped  |  Exit Code: %d\n",
-		sum.Pass, sum.Warn, sum.Fail, sum.Skipped, exitCode,
+		sum.Pass, sum.Warn, sum.Fail, sum.Skipped, opts.ExitCode,
 	)
 	return err
 }

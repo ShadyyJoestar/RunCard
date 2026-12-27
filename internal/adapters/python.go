@@ -16,13 +16,9 @@ import (
 
 type PythonAdapter struct{}
 
-func NewPythonAdapter() *PythonAdapter {
-	return &PythonAdapter{}
-}
+func NewPythonAdapter() *PythonAdapter { return &PythonAdapter{} }
 
-func (a *PythonAdapter) ID() model.Ecosystem {
-	return model.EcoPython
-}
+func (a *PythonAdapter) ID() model.Ecosystem { return model.EcoPython }
 
 func (a *PythonAdapter) Detect(rootDir string) (bool, error) {
 	return len(findManifestDirs(rootDir, nil, "pyproject.toml", "requirements.txt", "Pipfile")) > 0, nil
@@ -380,6 +376,9 @@ func parseRequiresPython(path string) string {
 				return strings.TrimSpace(val[1 : 1+end])
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return ""
 	}
 	return ""
 }

@@ -49,7 +49,7 @@ rules:
     title: Dynamic shell command in exec/execSync detected
     extensions: [".js", ".ts", ".mjs", ".cjs"]
     pattern: '\b(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|[^,)\n]*\+)'
-    exclude_pattern: 'RegExp'
+    exclude_pattern: '(?i)(?:new\s+RegExp\([^)]*\)|/[^/\n]+/[a-z]*)\s*\.\s*exec\s*\(|RegExp'
     message: Building shell command strings with template literals or concatenation risks command injection.
     fix: Use execFile/execFileSync or spawn with an explicit argument array and shell disabled.
 

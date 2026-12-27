@@ -31,6 +31,15 @@ var (
 		"__pycache__",
 		"dist",
 		"build",
+		".next",
+		"out",
+		".turbo",
+		".nuxt",
+		".svelte-kit",
+		".output",
+		".vercel",
+		".cache",
+		"coverage",
 		"testdata/fixtures",
 	}
 
@@ -123,12 +132,14 @@ func (e *Engine) ScanDir(rootDir string, opts ScanOptions) (ScanResult, error) {
 
 		if shouldSkipFile(relSlash, opts.IncludeTests) {
 			result.Stats.FilesSkipped++
+			result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
 			return nil
 		}
 
 		fInfo, statErr := d.Info()
 		if statErr != nil || fInfo.Size() > maxBytes {
 			result.Stats.FilesSkipped++
+			result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
 			return nil
 		}
 
@@ -138,9 +149,11 @@ func (e *Engine) ScanDir(rootDir string, opts ScanOptions) (ScanResult, error) {
 		}
 		if !scanned {
 			result.Stats.FilesSkipped++
+			result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
 			return nil
 		}
 		result.Stats.FilesScanned++
+		result.Stats.ScannedPaths = append(result.Stats.ScannedPaths, relSlash)
 		result.Stats.IgnoredMatches += ignored
 		result.Findings = append(result.Findings, findings...)
 		return nil
@@ -165,6 +178,7 @@ func (e *Engine) ScanFile(absPath, relSlash string, opts ScanOptions) (ScanResul
 
 	if shouldSkipFile(relSlash, opts.IncludeTests) {
 		result.Stats.FilesSkipped = 1
+		result.Stats.SkippedPaths = []string{relSlash}
 		return result, nil
 	}
 
@@ -174,6 +188,7 @@ func (e *Engine) ScanFile(absPath, relSlash string, opts ScanOptions) (ScanResul
 	}
 	if fInfo.Size() > resolveMaxBytes(opts.MaxFileSizeKB) {
 		result.Stats.FilesSkipped = 1
+		result.Stats.SkippedPaths = []string{relSlash}
 		return result, nil
 	}
 
@@ -184,9 +199,11 @@ func (e *Engine) ScanFile(absPath, relSlash string, opts ScanOptions) (ScanResul
 	}
 	if !scanned {
 		result.Stats.FilesSkipped = 1
+		result.Stats.SkippedPaths = []string{relSlash}
 		return result, nil
 	}
 	result.Stats.FilesScanned = 1
+	result.Stats.ScannedPaths = []string{relSlash}
 	result.Stats.IgnoredMatches = ignored
 	result.Findings = findings
 	return result, nil
@@ -215,7 +232,7 @@ func (e *Engine) scanSingleFile(
 
 	findings := make([]model.Finding, 0)
 	ignoredCount := 0
-	prevIgnore := ignoreDirective{}
+	prevIgnore := IgnoreDirective{}
 
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 64*1024), maxScannerLineBytes)
@@ -229,22 +246,39 @@ func (e *Engine) scanSingleFile(
 		}
 
 		trimmed := strings.TrimSpace(line)
-		lineIgnore := parseIgnoreDirective(line)
-		pureComment := isPureCommentLine(trimmed)
+		codeOnly, comments := SplitLineComments(line)
+		lineIgnore := ParseIgnoreDirective(line)
+		pureComment := IsPureCommentLine(trimmed)
 
 		for _, cr := range applicable {
 			if pureComment && cr.Rule.Category != model.CatSecret {
 				continue
 			}
 
-			match := cr.PatternRe.FindString(line)
+			scanTarget := line
+			if cr.Rule.Category != model.CatSecret {
+				scanTarget = codeOnly
+			}
+
+			match := cr.PatternRe.FindString(scanTarget)
 			if match == "" {
 				continue
 			}
-			if cr.ExcludeRe != nil && cr.ExcludeRe.MatchString(line) {
-				continue
+			if cr.ExcludeRe != nil {
+				excludeTarget := codeOnly
+				if pureComment || !cr.PatternRe.MatchString(codeOnly) {
+					for _, c := range comments {
+						if cr.PatternRe.MatchString(c) {
+							excludeTarget = c
+							break
+						}
+					}
+				}
+				if cr.ExcludeRe.MatchString(excludeTarget) {
+					continue
+				}
 			}
-			if lineIgnore.matches(cr.Rule.ID) || prevIgnore.matches(cr.Rule.ID) {
+			if lineIgnore.Matches(cr.Rule.ID) || prevIgnore.Matches(cr.Rule.ID) {
 				ignoredCount++
 				continue
 			}
@@ -270,10 +304,10 @@ func (e *Engine) scanSingleFile(
 			})
 		}
 
-		if pureComment && !lineIgnore.empty() {
+		if pureComment && !lineIgnore.Empty() {
 			prevIgnore = lineIgnore
 		} else {
-			prevIgnore = ignoreDirective{}
+			prevIgnore = IgnoreDirective{}
 		}
 	}
 

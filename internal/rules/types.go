@@ -46,6 +46,8 @@ type ScanStats struct {
 	FilesScanned   int
 	FilesSkipped   int
 	IgnoredMatches int
+	ScannedPaths   []string
+	SkippedPaths   []string
 }
 
 type ScanResult struct {
