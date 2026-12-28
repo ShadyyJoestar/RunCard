@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-28T01:05:00Z",
+  "tool_version": "1.0.0",
+  "machine": {
+    "label": "laptop-b",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "project": {
+    "name": "campus-portal",
+    "ecosystems": ["node", "php"]
+  },
+  "runtimes": {
+    "git": { "tool": "git", "version": "2.47.0", "status": "pass" },
+    "node": { "tool": "node", "version": "18.19.0", "required": ">=20.0.0", "status": "fail" },
+    "php": { "tool": "php", "version": "8.2.24", "required": ">=8.2", "status": "pass" }
+  },
+  "extensions": {
+    "php": ["curl", "mbstring", "pdo"]
+  },
+  "env_keys": {
+    "APP_KEY": "empty",
+    "APP_NAME": "present",
+    "DB_HOST": "present",
+    "DB_PASSWORD": "missing"
+  },
+  "findings": [
+    {
+      "id": "ENV-COM-001",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Host platform detected: linux/amd64",
+      "message": "Recorded OS and architecture for cross-machine snapshot comparisons.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-COM-002",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Git detected (2.47.0)",
+      "message": "Git binary is available for repository hygiene checks.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-NODE-001",
+      "category": "environment",
+      "ecosystem": "node",
+      "severity": "high",
+      "status": "fail",
+      "title": "Node.js version mismatch: 18.19.0 (requires >=20.0.0)",
+      "message": "package.json requires Node.js >=20.0.0, but active version is 18.19.0.",
+      "fix": "Switch to Node.js 20+ using nvm/fnm/mise and reinstall dependencies.",
+      "file": "package.json",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-PHP-001",
+      "category": "environment",
+      "ecosystem": "php",
+      "severity": "info",
+      "status": "pass",
+      "title": "PHP 8.2.24 satisfies require.php (>=8.2)",
+      "message": "Constraint declared in composer.json is met.",
+      "fix": "No action needed.",
+      "file": "composer.json",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-PHP-002",
+      "category": "environment",
+      "ecosystem": "php",
+      "severity": "high",
+      "status": "fail",
+      "title": "Missing required PHP extension: pdo_mysql",
+      "message": "composer.json requires ext-pdo_mysql, but it is not loaded in active php.ini.",
+      "fix": "Enable 'extension=pdo_mysql' in php.ini (run 'php --ini' to locate it) and re-check.",
+      "file": "composer.json",
+      "source": "adapter"
+    },
+    {
+      "id": "CFG-COM-001",
+      "category": "config",
+      "ecosystem": "common",
+      "severity": "high",
+      "status": "fail",
+      "title": "Environment keys missing or empty in .env: APP_KEY (empty), DB_PASSWORD (missing)",
+      "message": "Application may fail to boot or connect to the database on this machine.",
+      "fix": "Copy missing keys from .env.example to .env and populate local values.",
+      "file": ".env",
+      "source": "adapter"
+    },
+    {
+      "id": "CFG-NODE-001",
+      "category": "config",
+      "ecosystem": "node",
+      "severity": "warn",
+      "status": "warn",
+      "title": "Multiple Node.js lockfiles detected (package-lock.json, yarn.lock)",
+      "message": "Mixed lockfiles can install different dependency versions across laptops.",
+      "fix": "Keep one package manager lockfile and delete the unused lockfile.",
+      "file": "package-lock.json",
+      "source": "adapter"
+    },
+    {
+      "id": "SEC-ENT-001",
+      "category": "secret",
+      "ecosystem": "common",
+      "severity": "warn",
+      "status": "warn",
+      "title": "High-entropy credential-like value detected",
+      "message": "Assigned value for 'signing_key' has high Shannon entropy, which may indicate a hardcoded secret.",
+      "fix": "Move the credential to an untracked .env file or secret manager.",
+      "file": "src/config.ts",
+      "line": 12,
+      "match_masked": "signing_key=z9Q2****",
+      "source": "yaml-rule"
+    },
+    {
+      "id": "DEP-PHP-001",
+      "category": "dependency",
+      "ecosystem": "php",
+      "severity": "info",
+      "status": "skipped",
+      "title": "composer audit skipped (--audit flag not set)",
+      "message": "Offline mode skips network vulnerability audits by default.",
+      "fix": "Re-run with --audit when online to check Composer advisories.",
+      "source": "adapter"
+    }
+  ],
+  "summary": {
+    "pass": 3,
+    "warn": 2,
+    "fail": 3,
+    "skipped": 1
+  }
+}

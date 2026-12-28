@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-28T01:00:00Z",
+  "tool_version": "1.0.0",
+  "machine": {
+    "label": "laptop-a",
+    "os": "windows",
+    "arch": "amd64"
+  },
+  "project": {
+    "name": "campus-portal",
+    "ecosystems": ["node", "php"]
+  },
+  "runtimes": {
+    "git": { "tool": "git", "version": "2.51.2", "status": "pass" },
+    "node": { "tool": "node", "version": "22.12.0", "required": ">=20.0.0", "status": "pass" },
+    "php": { "tool": "php", "version": "8.3.12", "required": ">=8.2", "status": "pass" }
+  },
+  "extensions": {
+    "php": ["curl", "mbstring", "pdo", "pdo_mysql"]
+  },
+  "env_keys": {
+    "APP_KEY": "present",
+    "APP_NAME": "present",
+    "DB_HOST": "present",
+    "DB_PASSWORD": "present"
+  },
+  "findings": [
+    {
+      "id": "ENV-COM-001",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Host platform detected: windows/amd64",
+      "message": "Recorded OS and architecture for cross-machine snapshot comparisons.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-COM-002",
+      "category": "environment",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "Git detected (2.51.2)",
+      "message": "Git binary is available for repository hygiene checks.",
+      "fix": "No action needed.",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-NODE-001",
+      "category": "environment",
+      "ecosystem": "node",
+      "severity": "info",
+      "status": "pass",
+      "title": "Node.js v22.12.0 satisfies engines.node (>=20.0.0)",
+      "message": "Local Node.js runtime meets package.json requirement.",
+      "fix": "No action needed.",
+      "file": "package.json",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-PHP-001",
+      "category": "environment",
+      "ecosystem": "php",
+      "severity": "info",
+      "status": "pass",
+      "title": "PHP 8.3.12 satisfies require.php (>=8.2)",
+      "message": "Constraint declared in composer.json is met.",
+      "fix": "No action needed.",
+      "file": "composer.json",
+      "source": "adapter"
+    },
+    {
+      "id": "ENV-PHP-002",
+      "category": "environment",
+      "ecosystem": "php",
+      "severity": "info",
+      "status": "pass",
+      "title": "All 2 required PHP extensions are loaded",
+      "message": "Extensions declared in composer.json match 'php -m'.",
+      "fix": "No action needed.",
+      "file": "composer.json",
+      "source": "adapter"
+    },
+    {
+      "id": "CFG-COM-001",
+      "category": "config",
+      "ecosystem": "common",
+      "severity": "info",
+      "status": "pass",
+      "title": "All required .env keys are present",
+      "message": "Every key declared in .env.example exists with a non-empty value in .env.",
+      "fix": "No action needed.",
+      "file": ".env",
+      "source": "adapter"
+    }
+  ],
+  "summary": {
+    "pass": 6,
+    "warn": 0,
+    "fail": 0,
+    "skipped": 0
+  }
+}

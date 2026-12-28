@@ -1,0 +1,7 @@
+{
+  "name": "runcard/broken-php-laravel-fixture",
+  "require": {
+    "php": ">=99.0",
+    "ext-runcard_missing_ext": "*"
+  }
+}
