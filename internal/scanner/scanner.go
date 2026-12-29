@@ -64,6 +64,7 @@ func Run(ctx context.Context, rootDir string, cfg config.Config, opts Options) (
 	disabled := buildDisabledRuleSet(cfg.Scanner.DisableRules)
 	entRes := scanEntropyDir(absRoot, cfg, opts.IncludeTests, secretLines, disabled)
 	astRes := scanGoASTDir(absRoot, cfg, opts.Ecosystems, opts.IncludeTests, disabled)
+	astRes.findings = refineWeakCryptoImportFindings(absRoot, astRes.findings)
 
 	combined := make([]model.Finding, 0, len(yamlRes.Findings)+len(entRes.findings)+len(astRes.findings))
 	combined = append(combined, yamlRes.Findings...)

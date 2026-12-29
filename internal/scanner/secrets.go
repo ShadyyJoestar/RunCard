@@ -196,9 +196,16 @@ func scanEntropyFile(
 
 func isEntropyScannableFile(relSlash string) bool {
 	base := strings.ToLower(filepath.Base(relSlash))
+
+	// Example environment templates are commonly committed with generated dummy
+	// values. Do not apply the generic entropy heuristic to them: it cannot tell
+	// a random placeholder from a real credential. High-confidence YAML rules
+	// (provider token formats, private-key headers, credential URLs) still scan
+	// these files through the declarative rule engine.
 	if isExampleEnvFile(base) {
-		return true
+		return false
 	}
+
 	_, ok := entropyScanExts[strings.ToLower(filepath.Ext(base))]
 	return ok
 }
