@@ -53,6 +53,7 @@ var snapCmd = &cobra.Command{
 		}
 
 		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, flagOnly)
+		scanEcos := scannerEcosystems(disc.Ecosystems, flagOnly)
 		insp, err := runInspection(ctx, disc, cfg, activeEcos)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -65,7 +66,7 @@ var snapCmd = &cobra.Command{
 		if flagSnapIncludeScan {
 			rulesPath := cfg.ResolveRulesPath(flagRules, disc.RootDir)
 			scanRes, scanErr := scanner.Run(ctx, disc.RootDir, cfg, scanner.Options{
-				Ecosystems:   activeEcos,
+				Ecosystems:   scanEcos,
 				RulesPath:    rulesPath,
 				IncludeTests: cfg.Scanner.IncludeTests,
 				Audit:        false,
@@ -110,14 +111,14 @@ var snapCmd = &cobra.Command{
 		if flagOut != "" {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Snapshot written to %s (label: %s)\n", flagOut, snap.Machine.Label)
 		}
-		if flagStrict && cfg.ShouldFail(snap.Findings, true) {
+		if cfg.ExitCode(snap.Findings, flagStrict) != 0 {
 			os.Exit(1)
 		}
 	},
 }
 
 func init() {
-	snapCmd.Flags().StringVar(&flagSnapLabel, "label", "", "Machine label for the snapshot (defaults to hostname)")
+	snapCmd.Flags().StringVar(&flagSnapLabel, "label", "", "Machine label for the snapshot (defaults to a non-identifying OS/architecture label)")
 	snapCmd.Flags().BoolVar(&flagSnapIncludeScan, "include-scan", true, "Include security scan findings in the snapshot")
 	rootCmd.AddCommand(snapCmd)
 }

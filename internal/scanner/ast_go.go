@@ -52,7 +52,7 @@ func scanGoASTDir(
 	maxBytes := resolveMaxBytes(cfg.Scanner.MaxFileSizeKB)
 
 	_ = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, wErr error) error {
-		if wErr != nil {
+		if wErr != nil || d == nil || d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		rel, relErr := filepath.Rel(absRoot, path)
@@ -109,6 +109,10 @@ func allRulesDisabled(ids []string, disabled map[string]struct{}) bool {
 }
 
 func scanGoASTFile(absPath, relSlash string, disabled map[string]struct{}) ([]model.Finding, int, bool) {
+	info, err := os.Lstat(absPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, 0, false
+	}
 	src, err := os.ReadFile(absPath)
 	if err != nil {
 		return nil, 0, false

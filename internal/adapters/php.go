@@ -214,12 +214,30 @@ func detectComposerBinary(ctx context.Context, rootDir string, res *Result) {
 	}
 
 	_, _, verStr, ok := parseVersionParts(out)
-	if ok {
+	if !ok {
 		res.Runtimes["composer"] = model.RuntimeInfo{
 			Tool:    "composer",
-			Version: verStr,
-			Status:  model.StatusPass,
+			Version: "unparsed",
+			Status:  model.StatusWarn,
 		}
+		res.Findings = append(res.Findings, model.Finding{
+			ID:        "ENV-PHP-003",
+			Category:  model.CatEnvironment,
+			Ecosystem: model.EcoPHP,
+			Severity:  model.SevWarn,
+			Status:    model.StatusWarn,
+			Title:     "Could not parse Composer version",
+			Message:   "Composer exists in PATH, but its version output did not match a supported version format.",
+			Fix:       "Run 'composer --version' manually and verify that the installed Composer CLI is working.",
+			Source:    "adapter",
+		})
+		return
+	}
+
+	res.Runtimes["composer"] = model.RuntimeInfo{
+		Tool:    "composer",
+		Version: verStr,
+		Status:  model.StatusPass,
 	}
 	res.Findings = append(res.Findings, model.Finding{
 		ID:        "ENV-PHP-003",
@@ -227,8 +245,8 @@ func detectComposerBinary(ctx context.Context, rootDir string, res *Result) {
 		Ecosystem: model.EcoPHP,
 		Severity:  model.SevInfo,
 		Status:    model.StatusPass,
-		Title:     "Composer detected",
-		Message:   "Composer CLI is available.",
+		Title:     fmt.Sprintf("Composer %s detected", verStr),
+		Message:   "Composer CLI is available and its version was parsed successfully.",
 		Fix:       "No action needed.",
 		Source:    "adapter",
 	})

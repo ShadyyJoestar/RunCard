@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -74,7 +75,7 @@ func auditNodeProjects(ctx context.Context, absRoot string, ignorePaths []string
 	for _, relDir := range dirs {
 		workDir := filepath.Join(absRoot, filepath.FromSlash(relDir))
 		loc := relManifest(relDir, "package-lock.json")
-		stdout, stderr, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "npm", "audit", "--json")
+		stdout, _, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "npm", "audit", "--json")
 
 		var payload struct {
 			Metadata struct {
@@ -89,10 +90,7 @@ func auditNodeProjects(ctx context.Context, absRoot string, ignorePaths []string
 			} `json:"metadata"`
 		}
 		if jsonErr := json.Unmarshal([]byte(stdout), &payload); jsonErr != nil || stdout == "" {
-			msg := fmt.Sprintf("Could not parse npm audit output (%v).", err)
-			if stderr != "" {
-				msg = fmt.Sprintf("npm audit could not complete: %s", truncateOneLine(stderr, 180))
-			}
+			msg := auditFailureMessage("npm audit", err)
 			out = append(out, model.Finding{
 				ID:        "AUD-NODE-001",
 				Category:  model.CatSecurity,
@@ -173,14 +171,11 @@ func auditPythonProjects(ctx context.Context, absRoot string, ignorePaths []stri
 	for _, relDir := range dirs {
 		workDir := filepath.Join(absRoot, filepath.FromSlash(relDir))
 		loc := relManifest(relDir, "requirements.txt")
-		stdout, stderr, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "pip-audit", "-f", "json", "-r", "requirements.txt")
+		stdout, _, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "pip-audit", "-f", "json", "-r", "requirements.txt")
 
 		vulnCount, ok := countPipAuditVulns(stdout)
 		if !ok {
-			msg := fmt.Sprintf("Could not parse pip-audit output (%v).", err)
-			if stderr != "" {
-				msg = fmt.Sprintf("pip-audit could not complete: %s", truncateOneLine(stderr, 180))
-			}
+			msg := auditFailureMessage("pip-audit", err)
 			out = append(out, model.Finding{
 				ID:        "AUD-PY-001",
 				Category:  model.CatSecurity,
@@ -283,16 +278,13 @@ func auditPHPProjects(ctx context.Context, absRoot string, ignorePaths []string)
 	for _, relDir := range dirs {
 		workDir := filepath.Join(absRoot, filepath.FromSlash(relDir))
 		loc := relManifest(relDir, "composer.lock")
-		stdout, stderr, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "composer", "audit", "--format=json")
+		stdout, _, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "composer", "audit", "--format=json")
 
 		var payload struct {
 			Advisories map[string][]json.RawMessage `json:"advisories"`
 		}
 		if jsonErr := json.Unmarshal([]byte(stdout), &payload); jsonErr != nil || stdout == "" {
-			msg := fmt.Sprintf("Could not parse composer audit output (%v).", err)
-			if stderr != "" {
-				msg = fmt.Sprintf("composer audit could not complete: %s", truncateOneLine(stderr, 180))
-			}
+			msg := auditFailureMessage("composer audit", err)
 			out = append(out, model.Finding{
 				ID:        "AUD-PHP-001",
 				Category:  model.CatSecurity,
@@ -367,14 +359,11 @@ func auditGoProjects(ctx context.Context, absRoot string, ignorePaths []string) 
 	for _, relDir := range dirs {
 		workDir := filepath.Join(absRoot, filepath.FromSlash(relDir))
 		loc := relManifest(relDir, "go.mod")
-		stdout, stderr, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "govulncheck", "-json", "./...")
+		stdout, _, err := adapters.RunCommand(ctx, workDir, auditCommandTimeout, "govulncheck", "-json", "./...")
 
 		vulnCount, ok := countGoVulnCheck(stdout)
 		if !ok {
-			msg := fmt.Sprintf("Could not parse govulncheck output (%v).", err)
-			if stderr != "" {
-				msg = fmt.Sprintf("govulncheck could not complete: %s", truncateOneLine(stderr, 180))
-			}
+			msg := auditFailureMessage("govulncheck", err)
 			out = append(out, model.Finding{
 				ID:        "AUD-GO-001",
 				Category:  model.CatSecurity,
@@ -455,7 +444,10 @@ func findAuditDirs(absRoot string, ignorePaths []string, fileName string) []stri
 	ignoreSet := buildIgnoreSet(ignorePaths)
 	seen := make(map[string]struct{})
 	_ = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, wErr error) error {
-		if wErr != nil {
+		if wErr != nil || d == nil {
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		rel, relErr := filepath.Rel(absRoot, path)
@@ -498,10 +490,18 @@ func relManifest(relDir, fileName string) string {
 	return relDir + "/" + fileName
 }
 
-func truncateOneLine(s string, max int) string {
-	clean := strings.Join(strings.Fields(s), " ")
-	if len(clean) <= max {
-		return clean
+func auditFailureMessage(tool string, err error) string {
+	// External package managers may echo credential-bearing registry URLs,
+	// command arguments, or environment data to stderr. Never copy raw process
+	// diagnostics into findings, JSON snapshots, or HTML reports.
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Sprintf("%s timed out. Raw process diagnostics were omitted to prevent accidental credential disclosure.", tool)
+	case errors.Is(err, context.Canceled):
+		return fmt.Sprintf("%s was cancelled. Raw process diagnostics were omitted to prevent accidental credential disclosure.", tool)
+	case err != nil:
+		return fmt.Sprintf("%s failed or returned unexpected output. Raw process diagnostics were omitted to prevent accidental credential disclosure.", tool)
+	default:
+		return fmt.Sprintf("%s returned output that did not match the expected JSON format.", tool)
 	}
-	return clean[:max] + "..."
 }

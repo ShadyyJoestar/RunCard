@@ -52,6 +52,7 @@ var doctorCmd = &cobra.Command{
 		}
 
 		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, flagOnly)
+		scanEcos := scannerEcosystems(disc.Ecosystems, flagOnly)
 		insp, err := runInspection(ctx, disc, cfg, activeEcos)
 		if err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %v\n", err)
@@ -61,7 +62,7 @@ var doctorCmd = &cobra.Command{
 		includeTests := cfg.Scanner.IncludeTests || flagDoctorIncludeTests
 		rulesPath := cfg.ResolveRulesPath(flagRules, disc.RootDir)
 		scanRes, err := scanner.Run(ctx, disc.RootDir, cfg, scanner.Options{
-			Ecosystems:   activeEcos,
+			Ecosystems:   scanEcos,
 			RulesPath:    rulesPath,
 			IncludeTests: includeTests,
 			Audit:        flagDoctorAudit,

@@ -64,7 +64,7 @@ func findManifestDirs(rootDir string, ignorePaths []string, fileNames ...string)
 
 	dirSet := make(map[string]struct{})
 	_ = filepath.WalkDir(rootDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
+		if err != nil || d == nil || d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		rel, relErr := filepath.Rel(rootDir, path)

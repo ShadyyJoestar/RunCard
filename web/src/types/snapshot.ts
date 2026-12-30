@@ -75,6 +75,8 @@ export interface RuntimeDiff {
   tool: string;
   a_version?: string;
   b_version?: string;
+  a_required?: string;
+  b_required?: string;
   status: "match" | "mismatch" | "only_a" | "only_b";
   a_status?: CheckStatus;
   b_status?: CheckStatus;

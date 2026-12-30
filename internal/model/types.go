@@ -105,12 +105,14 @@ type OSDiff struct {
 }
 
 type RuntimeDiff struct {
-	Tool     string      `json:"tool"`
-	AVersion string      `json:"a_version,omitempty"`
-	BVersion string      `json:"b_version,omitempty"`
-	Status   string      `json:"status"`
-	AStatus  CheckStatus `json:"a_status,omitempty"`
-	BStatus  CheckStatus `json:"b_status,omitempty"`
+	Tool      string      `json:"tool"`
+	AVersion  string      `json:"a_version,omitempty"`
+	BVersion  string      `json:"b_version,omitempty"`
+	ARequired string      `json:"a_required,omitempty"`
+	BRequired string      `json:"b_required,omitempty"`
+	Status    string      `json:"status"`
+	AStatus   CheckStatus `json:"a_status,omitempty"`
+	BStatus   CheckStatus `json:"b_status,omitempty"`
 }
 
 type ExtensionDiff struct {

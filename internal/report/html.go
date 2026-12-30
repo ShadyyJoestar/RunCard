@@ -95,11 +95,15 @@ type htmlEnvKeyRow struct {
 }
 
 type htmlDiffRuntimeRow struct {
-	Tool     string
-	AVersion string
-	BVersion string
-	Badge    string
-	Detail   string
+	Tool      string
+	AVersion  string
+	BVersion  string
+	ARequired string
+	BRequired string
+	AStatus   string
+	BStatus   string
+	Badge     string
+	Detail    string
 }
 
 type htmlDiffExtensionRow struct {
@@ -223,11 +227,15 @@ func RenderDiffHTML(
 			continue
 		}
 		diffRuntimes = append(diffRuntimes, htmlDiffRuntimeRow{
-			Tool:     r.Tool,
-			AVersion: emptyDash(r.AVersion),
-			BVersion: emptyDash(r.BVersion),
-			Badge:    badge,
-			Detail:   detail,
+			Tool:      r.Tool,
+			AVersion:  emptyDash(r.AVersion),
+			BVersion:  emptyDash(r.BVersion),
+			ARequired: emptyDash(r.ARequired),
+			BRequired: emptyDash(r.BRequired),
+			AStatus:   emptyDash(string(r.AStatus)),
+			BStatus:   emptyDash(string(r.BStatus)),
+			Badge:     badge,
+			Detail:    detail,
 		})
 	}
 

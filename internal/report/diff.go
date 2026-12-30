@@ -63,6 +63,12 @@ func RenderDiffTerminal(
 				status = model.StatusSkipped
 				detail = fmt.Sprintf("not in %s -> %s", diff.BaselineLabel, r.BVersion)
 			}
+			if r.ARequired != "" || r.BRequired != "" {
+				detail += fmt.Sprintf(" (requires %q -> %q)", r.ARequired, r.BRequired)
+			}
+			if r.AStatus != "" || r.BStatus != "" {
+				detail += fmt.Sprintf(" [status %s -> %s]", r.AStatus, r.BStatus)
+			}
 			if _, err := fmt.Fprintf(w, "  %s %-12s %s\n", formatBadge(status, noColor), r.Tool, detail); err != nil {
 				return err
 			}

@@ -3,7 +3,6 @@ package snapshot
 import (
 	"cmp"
 	"fmt"
-	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -40,11 +39,9 @@ func Build(in BuildInput) model.RunCardSnapshot {
 
 	label := strings.TrimSpace(in.MachineLabel)
 	if label == "" {
-		if host, err := os.Hostname(); err == nil && strings.TrimSpace(host) != "" {
-			label = strings.TrimSpace(host)
-		} else {
-			label = fmt.Sprintf("%s-%s", osName, arch)
-		}
+		// Snapshots are intended to be shared. Never include the local hostname
+		// by default because it can contain a person's name or device identity.
+		label = fmt.Sprintf("%s-%s", osName, arch)
 	}
 
 	toolVer := strings.TrimPrefix(strings.TrimSpace(in.ToolVersion), "v")

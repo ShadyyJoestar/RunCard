@@ -4,16 +4,47 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 
 	"github.com/ShadyyJoestar/RunCard/internal/model"
 )
 
+const maxSnapshotBytes int64 = 16 << 20 // 16 MiB; snapshots should remain small, shareable JSON.
+
 func LoadSnapshot(path string) (model.RunCardSnapshot, error) {
-	raw, err := os.ReadFile(path)
+	pathInfo, err := os.Stat(path)
+	if err != nil {
+		return model.RunCardSnapshot{}, fmt.Errorf("inspect snapshot %s: %w", path, err)
+	}
+	if !pathInfo.Mode().IsRegular() {
+		return model.RunCardSnapshot{}, fmt.Errorf("snapshot %s is not a regular file", path)
+	}
+
+	file, err := os.Open(path)
+	if err != nil {
+		return model.RunCardSnapshot{}, fmt.Errorf("open snapshot %s: %w", path, err)
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return model.RunCardSnapshot{}, fmt.Errorf("inspect opened snapshot %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return model.RunCardSnapshot{}, fmt.Errorf("snapshot %s is not a regular file", path)
+	}
+	if info.Size() > maxSnapshotBytes {
+		return model.RunCardSnapshot{}, fmt.Errorf("snapshot %s is too large (%d bytes; maximum %d)", path, info.Size(), maxSnapshotBytes)
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(file, maxSnapshotBytes+1))
 	if err != nil {
 		return model.RunCardSnapshot{}, fmt.Errorf("read snapshot %s: %w", path, err)
+	}
+	if int64(len(raw)) > maxSnapshotBytes {
+		return model.RunCardSnapshot{}, fmt.Errorf("snapshot %s exceeds the maximum size of %d bytes", path, maxSnapshotBytes)
 	}
 	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 
@@ -162,30 +193,36 @@ func diffRuntimes(a, b map[string]model.RuntimeInfo) []model.RuntimeDiff {
 		switch {
 		case okA && !okB:
 			rows = append(rows, model.RuntimeDiff{
-				Tool:     tool,
-				AVersion: ra.Version,
-				Status:   "only_a",
-				AStatus:  ra.Status,
+				Tool:      tool,
+				AVersion:  ra.Version,
+				ARequired: ra.Required,
+				Status:    "only_a",
+				AStatus:   ra.Status,
 			})
 		case !okA && okB:
 			rows = append(rows, model.RuntimeDiff{
-				Tool:     tool,
-				BVersion: rb.Version,
-				Status:   "only_b",
-				BStatus:  rb.Status,
+				Tool:      tool,
+				BVersion:  rb.Version,
+				BRequired: rb.Required,
+				Status:    "only_b",
+				BStatus:   rb.Status,
 			})
 		default:
 			status := "mismatch"
-			if ra.Version == rb.Version {
+			if ra.Version == rb.Version &&
+				ra.Required == rb.Required &&
+				ra.Status == rb.Status {
 				status = "match"
 			}
 			rows = append(rows, model.RuntimeDiff{
-				Tool:     tool,
-				AVersion: ra.Version,
-				BVersion: rb.Version,
-				Status:   status,
-				AStatus:  ra.Status,
-				BStatus:  rb.Status,
+				Tool:      tool,
+				AVersion:  ra.Version,
+				BVersion:  rb.Version,
+				ARequired: ra.Required,
+				BRequired: rb.Required,
+				Status:    status,
+				AStatus:   ra.Status,
+				BStatus:   rb.Status,
 			})
 		}
 	}

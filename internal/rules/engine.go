@@ -109,7 +109,21 @@ func (e *Engine) ScanDir(rootDir string, opts ScanOptions) (ScanResult, error) {
 	}
 
 	walkErr := filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, wErr error) error {
-		if wErr != nil {
+		if wErr != nil || d == nil {
+			if rel, relErr := filepath.Rel(absRoot, path); relErr == nil {
+				relSlash := filepath.ToSlash(rel)
+				result.Stats.FilesSkipped++
+				result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
+			}
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			rel, relErr := filepath.Rel(absRoot, path)
+			if relErr == nil {
+				relSlash := filepath.ToSlash(rel)
+				result.Stats.FilesSkipped++
+				result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
+			}
 			return nil
 		}
 		rel, relErr := filepath.Rel(absRoot, path)
@@ -145,6 +159,8 @@ func (e *Engine) ScanDir(rootDir string, opts ScanOptions) (ScanResult, error) {
 
 		findings, ignored, scanned, scanErr := e.scanSingleFile(path, relSlash, ecoFilter)
 		if scanErr != nil {
+			result.Stats.FilesSkipped++
+			result.Stats.SkippedPaths = append(result.Stats.SkippedPaths, relSlash)
 			return nil
 		}
 		if !scanned {
@@ -216,6 +232,14 @@ func (e *Engine) scanSingleFile(
 ) ([]model.Finding, int, bool, error) {
 	applicable := e.rulesForFile(relSlash, ecoFilter)
 	if len(applicable) == 0 {
+		return nil, 0, false, nil
+	}
+
+	info, err := os.Lstat(absPath)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	if !info.Mode().IsRegular() {
 		return nil, 0, false, nil
 	}
 

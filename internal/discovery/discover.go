@@ -48,7 +48,7 @@ func Discover(rootDir string, cfg config.Config) (Result, error) {
 	manifests := make(map[model.Ecosystem][]string)
 
 	err = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
+		if walkErr != nil || d == nil || d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		rel, relErr := filepath.Rel(absRoot, path)
@@ -98,6 +98,8 @@ func ValidateOnlyFilter(onlyCSV string) error {
 	if strings.TrimSpace(onlyCSV) == "" {
 		return nil
 	}
+
+	found := false
 	for _, token := range strings.Split(onlyCSV, ",") {
 		raw := strings.ToLower(strings.TrimSpace(token))
 		if raw == "" {
@@ -105,10 +107,13 @@ func ValidateOnlyFilter(onlyCSV string) error {
 		}
 		switch model.Ecosystem(raw) {
 		case model.EcoCommon, model.EcoNode, model.EcoPython, model.EcoPHP, model.EcoGo:
-			continue
+			found = true
 		default:
-			return fmt.Errorf("unknown ecosystem %q in --only (valid: node, python, php, go)", raw)
+			return fmt.Errorf("unknown ecosystem %q in --only (valid: common, node, python, php, go)", raw)
 		}
+	}
+	if !found {
+		return fmt.Errorf("--only requires at least one ecosystem (valid: common, node, python, php, go)")
 	}
 	return nil
 }

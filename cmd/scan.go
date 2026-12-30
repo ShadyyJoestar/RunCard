@@ -51,11 +51,12 @@ var scanCmd = &cobra.Command{
 		}
 
 		activeEcos := discovery.FilterEcosystems(disc.Ecosystems, flagOnly)
+		scanEcos := scannerEcosystems(disc.Ecosystems, flagOnly)
 		includeTests := cfg.Scanner.IncludeTests || flagScanIncludeTests
 		rulesPath := cfg.ResolveRulesPath(flagRules, disc.RootDir)
 
 		scanRes, err := scanner.Run(ctx, disc.RootDir, cfg, scanner.Options{
-			Ecosystems:   activeEcos,
+			Ecosystems:   scanEcos,
 			RulesPath:    rulesPath,
 			IncludeTests: includeTests,
 			Audit:        flagScanAudit,
