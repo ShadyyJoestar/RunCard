@@ -96,7 +96,7 @@ func addIgnoreIDs(d IgnoreDirective, tokens []string) IgnoreDirective {
 
 // SplitLineComments splits a source line into non-comment code text and real
 // comment spans, ignoring comment markers inside string literals, URL schemes
-// (://), and PHP/Rust attributes (#[...]).
+// (://), PHP/Rust attributes (#[...]), and JS/TS private fields (this.#secret).
 func SplitLineComments(line string) (codeOnly string, comments []string) {
 	var code strings.Builder
 	code.Grow(len(line))
@@ -156,6 +156,11 @@ func SplitLineComments(line string) (codeOnly string, comments []string) {
 				code.WriteByte(ch)
 				continue
 			}
+			// Preserve JS/TS private field access (e.g. this.#secret, obj?.#token).
+			if i > 0 && line[i-1] == '.' && i+1 < len(line) && isIdentStart(line[i+1]) {
+				code.WriteByte(ch)
+				continue
+			}
 			comments = append(comments, line[i:])
 			return code.String(), comments
 		case '/':
@@ -198,6 +203,10 @@ func SplitLineComments(line string) (codeOnly string, comments []string) {
 	}
 
 	return code.String(), comments
+}
+
+func isIdentStart(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b == '$'
 }
 
 // IsPureCommentLine reports whether a trimmed line contains only comment syntax

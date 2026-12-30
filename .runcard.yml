@@ -2,29 +2,45 @@
 # Docs: https://github.com/ShadyyJoestar/RunCard
 
 version: "1.0"
+
 project:
-    name: RunCard
-    ecosystems: []
+  name: "RunCard"
+  ecosystems:
+    - "go"
+    - "node"
+
 ignore_paths:
-    - node_modules
-    - vendor
-    - .git
-    - .venv
-    - venv
-    - __pycache__
-    - dist
-    - build
-    - testdata/fixtures
+  - "node_modules"
+  - "vendor"
+  - ".git"
+  - ".venv"
+  - "venv"
+  - "__pycache__"
+  - "dist"
+  - "build"
+  - ".next"
+  - "out"
+  - ".turbo"
+  - ".nuxt"
+  - ".svelte-kit"
+  - ".output"
+  - ".vercel"
+  - ".cache"
+  - "coverage"
+  - "testdata/fixtures"
+
 scanner:
-    include_tests: false
-    max_file_size_kb: 1024
-    entropy_threshold: 4.2
-    custom_rules_dir: ""
-    disable_rules: []
+  include_tests: false
+  max_file_size_kb: 1024
+  entropy_threshold: 4.2
+  # custom_rules_dir: "./.runcard-rules"
+  disable_rules: []
+
 env:
-    example_file: .env.example
-    target_file: .env
-    require_gitignore: true
+  example_file: ".env.example"
+  target_file: ".env"
+  require_gitignore: true
+
 policy:
-    strict: false
-    fail_on_severity: high
+  strict: false
+  fail_on_severity: "high"
